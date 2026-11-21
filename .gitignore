@@ -1,0 +1,8 @@
+/includes/config.php
+/includes/db.php
+/includes/mailer.php
+/uploads/profiles/*
+!/uploads/profiles/.gitkeep
+.env
+/vendor/
+/node_modules/

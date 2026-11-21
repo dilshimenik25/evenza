@@ -1,0 +1,5 @@
+# Block direct browser access to the includes folder and SQL files (Apache)
+RedirectMatch 403 ^/(.*/)?includes/
+<FilesMatch "\.(sql|md)$">
+  Require all denied
+</FilesMatch>
