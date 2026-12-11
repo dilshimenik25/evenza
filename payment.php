@@ -13,11 +13,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $code = strtoupper(trim($_POST['ticket_code'] ?? ''));
   $back = 'payment.php?code=' . rawurlencode($code);
   if (!csrf_ok()) { flash('danger', 'Session expired. Please try again.'); redirect($back); }
-  $r = db_row('SELECT r.id, r.ticket_code, r.payment_status, r.amount_due, e.title
+  $r = db_row('SELECT r.id, r.ticket_code, COALESCE(r.booking_ref, r.ticket_code) AS ref, r.payment_status, r.waiver_status, e.title
                  FROM registrations r JOIN events e ON e.id = r.event_id
                 WHERE r.ticket_code = ? AND r.user_id = ?', [$code, $uid]);
   if (!$r) { flash('danger', 'Registration not found.'); redirect('payment.php'); }
-  if ($r['payment_status'] === 'Paid') { flash('info', 'This registration is already paid.'); redirect('my_tickets.php'); }
+  if ($r['waiver_status'] === 'Pending') { flash('info', 'Your school-student request is still waiting for admin approval.'); redirect('my_tickets.php'); }
+  // One payment covers every unpaid seat that was booked together (same booking_ref).
+  $agg = db_row('SELECT COUNT(*) AS seats, COALESCE(SUM(amount_due),0) AS total FROM registrations
+                  WHERE user_id = ? AND COALESCE(booking_ref, ticket_code) = ? AND payment_status <> "Paid" AND waiver_status <> "Pending"', [$uid, $r['ref']]);
+  if (!$agg || (int)$agg['seats'] === 0) { flash('info', 'This booking is already paid.'); redirect('my_tickets.php'); }
 
   // ---- validate the (fake) card form; nothing below is saved ----
   $holder = trim($_POST['holder'] ?? '');
@@ -32,21 +36,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($err) { flash('danger', $err); redirect($back); }
 
   $ref = 'SIM-' . strtoupper(bin2hex(random_bytes(5)));
-  db_run('UPDATE registrations SET payment_status="Paid", status="Approved", payment_reference=?, payment_amount=amount_due WHERE id=?', [$ref, $r['id']]);
+  db_run('UPDATE registrations SET payment_status="Paid", status="Approved", payment_reference=?, payment_amount=amount_due
+           WHERE user_id=? AND COALESCE(booking_ref, ticket_code)=? AND payment_status<>"Paid" AND waiver_status<>"Pending"', [$ref, $uid, $r['ref']]);
   $user = db_row('SELECT email, full_name FROM users WHERE id = ?', [$uid]);
-  $body = "Hi {$user['full_name']},\n\nYour simulated payment is complete and your registration is confirmed.\nEvent: {$r['title']}\nRegistration code: {$r['ticket_code']}\nReference: {$ref}\n\nThis is a university-project simulation; no real payment was taken.\n\nEvenzA";
+  $body = "Hi {$user['full_name']},\n\nYour simulated payment is complete and your registration is confirmed ({$agg['seats']} seat(s)).\nEvent: {$r['title']}\nRegistration code: {$r['ticket_code']}\nReference: {$ref}\n\nThis is a university-project simulation; no real payment was taken.\n\nEvenzA";
   @mail($user['email'], 'EvenzA registration confirmed: ' . $r['title'], $body, "From: no-reply@evenza.local\r\n");
   flash('success', 'Payment successful. Your registration is confirmed. Receipt: ' . $ref);
   redirect('my_tickets.php');
 }
 
 $selectedCode = strtoupper(trim($_GET['code'] ?? ''));
-$sel = $selectedCode === '' ? null : db_row('SELECT r.ticket_code, r.ticket_name, r.amount_due, r.payment_status, e.title, e.event_date, e.venue
+$sel = $selectedCode === '' ? null : db_row('SELECT r.ticket_code, COALESCE(r.booking_ref, r.ticket_code) AS ref, r.ticket_name, r.payment_status, e.title, e.event_date, e.venue
                                                FROM registrations r JOIN events e ON e.id = r.event_id
                                               WHERE r.ticket_code = ? AND r.user_id = ?', [$selectedCode, $uid]);
-$unpaid = db_all('SELECT r.ticket_code, r.ticket_name, r.amount_due, e.title, e.event_date
+$seats = 0; $total = 0.0;
+if ($sel) {
+  $agg = db_row('SELECT COUNT(*) AS seats, COALESCE(SUM(amount_due),0) AS total FROM registrations
+                  WHERE user_id = ? AND COALESCE(booking_ref, ticket_code) = ? AND payment_status <> "Paid" AND waiver_status <> "Pending"', [$uid, $sel['ref']]);
+  $seats = (int)($agg['seats'] ?? 0); $total = (float)($agg['total'] ?? 0);
+}
+$unpaid = db_all('SELECT MIN(r.ticket_code) AS ticket_code, r.ticket_name, COUNT(*) AS seats, SUM(r.amount_due) AS amount_due, e.title, e.event_date
                     FROM registrations r JOIN events e ON e.id = r.event_id
-                   WHERE r.user_id = ? AND r.payment_status <> "Paid" AND e.event_date >= CURDATE()
+                   WHERE r.user_id = ? AND r.payment_status <> "Paid" AND r.waiver_status <> "Pending" AND e.event_date >= CURDATE()
+                   GROUP BY COALESCE(r.booking_ref, r.ticket_code), r.ticket_name, e.title, e.event_date
                    ORDER BY e.event_date', [$uid]);
 $user = $_SESSION['user'];
 render_head('Payment'); ?>
@@ -59,7 +71,7 @@ render_head('Payment'); ?>
 <h1 class="h3 fw-bold mb-1">Payment</h1>
 <p class="sub mb-4">Demo checkout only. Do not enter a real card. Nothing is stored and no money is taken.</p>
 
-<?php if ($sel && $sel['payment_status'] !== 'Paid'): $amt = (float)$sel['amount_due'] > 0 ? 'LKR ' . number_format((float)$sel['amount_due'], 2) : 'Free'; ?>
+<?php if ($sel && $seats > 0): $amt = $total > 0 ? 'LKR ' . number_format($total, 2) : 'Free'; ?>
 <div class="row g-4" style="max-width:980px">
   <div class="col-lg-7">
     <div class="cardx">
@@ -87,7 +99,7 @@ render_head('Payment'); ?>
       <div class="fw-semibold"><?= e($sel['title']) ?></div>
       <div class="sub"><?= date('D, M j, Y', strtotime($sel['event_date'])) ?> · <?= e($sel['venue']) ?></div>
       <hr>
-      <div class="d-flex justify-content-between"><span><?= e($sel['ticket_name'] ?: 'General ticket') ?></span><span><?= e($amt) ?></span></div>
+      <div class="d-flex justify-content-between"><span><?= (int)$seats ?> × <?= e($sel['ticket_name'] ?: 'General ticket') ?></span><span><?= e($amt) ?></span></div>
       <div class="d-flex justify-content-between fw-bold mt-2"><span>Total</span><span><?= e($amt) ?></span></div>
       <div class="sub mt-3">Registration code <span class="code"><?= e($sel['ticket_code']) ?></span></div>
       <a class="btn-mini mt-3 d-inline-block" href="my_tickets.php"><i class="bi bi-arrow-left me-1"></i>Back to My Tickets</a>
@@ -105,7 +117,7 @@ document.getElementById('expiry').addEventListener('input',function(){var v=this
   <?php if (!$unpaid): ?><div class="sub">Nothing to pay right now. <a href="my_tickets.php">Go to My Tickets</a></div><?php endif; ?>
   <?php foreach ($unpaid as $u): $a = (float)$u['amount_due'] > 0 ? 'LKR ' . number_format((float)$u['amount_due'], 2) : 'Free'; ?>
     <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-      <div><div class="fw-semibold"><?= e($u['title']) ?></div><div class="sub"><?= date('M j, Y', strtotime($u['event_date'])) ?> · <?= e($u['ticket_name'] ?: 'General ticket') ?> · <?= e($a) ?></div></div>
+      <div><div class="fw-semibold"><?= e($u['title']) ?></div><div class="sub"><?= date('M j, Y', strtotime($u['event_date'])) ?> · <?= (int)$u['seats'] ?> × <?= e($u['ticket_name'] ?: 'General ticket') ?> · <?= e($a) ?></div></div>
       <a class="btn btn-evenza btn-sm" href="payment.php?code=<?= rawurlencode($u['ticket_code']) ?>">Pay</a>
     </div>
   <?php endforeach; ?>

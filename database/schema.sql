@@ -64,10 +64,17 @@ CREATE TABLE registrations (
   amount_due            DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   payment_amount        DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   payment_reference     VARCHAR(40) NULL,
-  ticket_code           VARCHAR(12) NOT NULL UNIQUE,
+  ticket_code           VARCHAR(12) NOT NULL UNIQUE,   -- one per SEAT (each seat has its own QR)
+  booking_ref           VARCHAR(12) NULL,              -- seats bought together share this
+  guest_name            VARCHAR(100) NULL,             -- 'Seat 2 of 4' for extra seats, NULL = seat 1
+  waiver_status         ENUM('None','Pending','Approved','Rejected') NOT NULL DEFAULT 'None', -- school-student letter
+  waiver_file           VARCHAR(255) NULL,
+  waiver_note           VARCHAR(255) NULL,
+  waiver_reviewed_at    DATETIME NULL,
   registered_at         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   certificate_issued_at DATETIME NULL,
-  UNIQUE KEY uq_one_per_event (event_id, user_id),   -- no double registration
+  INDEX idx_event_user (event_id, user_id),          -- a person may hold up to MAX_SEATS_PER_BOOKING seats per event
+  INDEX idx_booking_ref (booking_ref),
   INDEX idx_reg_date (registered_at),
   CONSTRAINT fk_reg_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
   CONSTRAINT fk_reg_user  FOREIGN KEY (user_id)  REFERENCES users(id)  ON DELETE CASCADE
@@ -135,6 +142,7 @@ WHERE r.id IN (1,2,3,4,5,6,7,8,9,11,12,13);
 UPDATE attendance SET status = 'Late' WHERE registration_id IN (4,9);
 
 UPDATE registrations SET certificate_issued_at = NOW() - INTERVAL 5 DAY WHERE id IN (1,2,3,5,6);
+UPDATE registrations SET booking_ref = ticket_code WHERE booking_ref IS NULL;
 
 
 -- Password reset requests (one-time hashed tokens with expiry)

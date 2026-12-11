@@ -7,14 +7,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok()) { flash('danger', 'Session expired. Please try again.'); redirect('my_tickets.php'); }
   if (($_POST['action'] ?? '') === 'cancel') {
     $eventId = (int)($_POST['event_id'] ?? 0);
+    $files = db_all('SELECT r.waiver_file FROM registrations r JOIN events e ON e.id=r.event_id
+                      WHERE r.event_id=? AND r.user_id=? AND e.event_date>CURDATE() AND r.payment_status<>"Paid" AND r.waiver_file IS NOT NULL', [$eventId, $uid]);
     $n = db_run('DELETE r FROM registrations r JOIN events e ON e.id=r.event_id
                   WHERE r.event_id=? AND r.user_id=? AND e.event_date>CURDATE() AND r.payment_status<>"Paid"', [$eventId, $uid]);
+    if ($n) foreach ($files as $f) { $p = __DIR__ . '/uploads/letters/' . basename((string)$f['waiver_file']); if (is_file($p)) @unlink($p); }
     flash($n ? 'success' : 'warning', $n ? 'Registration cancelled.' : 'This registration cannot be cancelled. Paid registrations must be handled by the organiser.');
   }
   redirect('my_tickets.php');
 }
 
-$tickets = db_all('SELECT r.id, r.ticket_code, r.ticket_name, r.amount_due, r.status, r.payment_status, r.payment_reference,
+$tickets = db_all('SELECT r.id, r.ticket_code, r.guest_name, r.booking_ref, r.waiver_status, r.waiver_note, r.ticket_name, r.amount_due, r.status, r.payment_status, r.payment_reference,
                           r.certificate_issued_at, e.id AS event_id, e.title, e.venue, e.event_date, e.start_time,
                           a.status AS attended
                      FROM registrations r
@@ -53,7 +56,11 @@ render_head('My Tickets'); ?>
         <?php if ($t['attended']): ?><span class="pill <?= e($t['attended']) ?>">Attended · <?= e($t['attended']) ?></span>
         <?php elseif ($past): ?><span class="pill Completed">Event ended</span>
         <?php else: ?><span class="pill <?= e($t['status']) ?>"><?= e($t['status']) ?></span><?php endif; ?>
-        <span class="pill <?= $paid ? 'Approved' : 'Pending' ?>"><?= $paid ? 'Paid' : 'Payment due' ?></span>
+        <?php $wv = $t['waiver_status'] ?? 'None'; ?>
+        <?php if ($wv === 'Pending'): ?><span class="pill Pending">Letter under review</span>
+        <?php elseif ($wv === 'Approved'): ?><span class="pill Approved">Fee waived · School student</span>
+        <?php else: ?><span class="pill <?= $paid ? 'Approved' : 'Pending' ?>"><?= $paid ? 'Paid' : 'Payment due' ?></span><?php endif; ?>
+        <?php if ($wv === 'Rejected'): ?><span class="pill Completed">Letter not accepted</span><?php endif; ?>
         <?php if ($t['certificate_issued_at']): ?><span class="pill">Certificate ready</span><?php endif; ?>
       </div>
       <h2 class="tk-title"><?= e($t['title']) ?></h2>
@@ -61,13 +68,15 @@ render_head('My Tickets'); ?>
         <li><i class="bi bi-calendar3"></i><?= date('D, M j, Y', strtotime($t['event_date'])) ?> · <?= e(fmt_time($t['start_time'])) ?></li>
         <li><i class="bi bi-geo-alt"></i><?= e($t['venue']) ?></li>
         <li><i class="bi bi-ticket-perforated"></i><?= e($t['ticket_name'] ?: 'General ticket') ?> · <?= e($amount) ?></li>
+        <?php if ($wv === 'Rejected' && $t['waiver_note']): ?><li><i class="bi bi-info-circle"></i>Admin note: <?= e($t['waiver_note']) ?></li><?php endif; ?>
+        <?php if ($t['guest_name']): ?><li><i class="bi bi-person"></i><?= e($t['guest_name']) ?></li><?php endif; ?>
         <?php if ($paid && $t['payment_reference']): ?><li><i class="bi bi-receipt"></i>Receipt <?= e($t['payment_reference']) ?></li><?php endif; ?>
       </ul>
       <div class="tk-actions">
-        <?php if (!$paid && !$past): ?><a class="btn btn-evenza btn-sm" href="payment.php?code=<?= rawurlencode($t['ticket_code']) ?>"><i class="bi bi-credit-card me-1"></i>Pay now</a><?php endif; ?>
+        <?php if (!$paid && !$past && $wv !== 'Pending'): ?><a class="btn btn-evenza btn-sm" href="payment.php?code=<?= rawurlencode($t['ticket_code']) ?>"><i class="bi bi-credit-card me-1"></i>Pay now (whole booking)</a><?php endif; ?>
         <?php if ($t['certificate_issued_at']): ?><a class="btn btn-outline-secondary btn-sm" href="certificate.php?code=<?= rawurlencode($t['ticket_code']) ?>"><i class="bi bi-award me-1"></i>View certificate</a><?php endif; ?>
         <?php if (!$paid && $t['event_date'] > date('Y-m-d')): ?>
-          <form method="post" class="m-0" onsubmit="return confirm('Cancel this registration?')"><?= csrf_field() ?>
+          <form method="post" class="m-0" onsubmit="return confirm('Cancel all unpaid seats you booked for this event?')"><?= csrf_field() ?>
             <input type="hidden" name="action" value="cancel"><input type="hidden" name="event_id" value="<?= (int)$t['event_id'] ?>">
             <button class="btn btn-outline-danger btn-sm"><i class="bi bi-x-lg me-1"></i>Cancel</button></form>
         <?php endif; ?>
@@ -79,7 +88,7 @@ render_head('My Tickets'); ?>
         <div class="sub mt-2">Show at entrance</div>
       <?php else: ?>
         <i class="bi bi-qr-code tk-noqr"></i>
-        <div class="sub mt-1"><?= $t['status'] !== 'Approved' ? 'QR appears once approved' : ($t['attended'] ? 'Checked in' : 'Event ended') ?></div>
+        <div class="sub mt-1"><?= $t['status'] !== 'Approved' ? ($wv === 'Pending' ? 'QR appears once your letter is approved' : 'QR appears once approved') : ($t['attended'] ? 'Checked in' : 'Event ended') ?></div>
       <?php endif; ?>
       <div class="code mt-1"><?= e($t['ticket_code']) ?></div>
     </div>

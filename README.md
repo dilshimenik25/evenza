@@ -62,3 +62,14 @@ For an existing database, back it up and import `database/upgrade_existing.sql` 
 ### Change Password
 The Forgot Password page (`forgot_password.php`) contains one form for the account email, new password, and confirmation. The eye icons show or hide each password. This direct email-based reset is intended only for a university/demo project; a production system should verify ownership using a one-time email reset link before changing a password.
 
+
+
+## Multi-seat booking + school-student free tickets
+Run these in phpMyAdmin (database `evenza` selected), in this order:
+1. `database/upgrade_multi_seat.sql`
+2. `database/upgrade_student_letters.sql`
+
+- One person can book up to `MAX_SEATS_PER_BOOKING` (10, in `includes/config.php`) seats per event. Each seat has its own QR; seats booked together are paid together.
+- School students choose **School student - No payment** on the event page and upload a recommendation letter (PDF/JPG/PNG/WEBP, 5 MB). They get 1 seat, on their first booking of a paid event.
+- Admin reviews letters in **Student letters** (`admin_waivers.php`). Approve = ticket becomes free and the QR appears. Reject = the student can still pay.
+- Letters are stored in `uploads/letters/` (blocked from direct access) and opened only through `waiver_file.php` by the admin or the student who uploaded.

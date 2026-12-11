@@ -6,11 +6,14 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
  if($act==='delete'){
   db_run('DELETE FROM events WHERE id=?',[$id]); flash('success','Event deleted. Related registrations are removed too.'); redirect('admin_events.php');
  }
- $title=trim($_POST['title']??'');$desc=trim($_POST['description']??'');$cat=trim($_POST['category']??'');$venue=trim($_POST['venue']??'');$date=$_POST['event_date']??'';$time=$_POST['start_time']??'';$cap=(int)($_POST['capacity']??0);
+ $title=trim($_POST['title']??'');$desc=trim($_POST['description']??'');$cat=trim($_POST['category']??'');$venue=trim($_POST['venue']??'');$map=trim($_POST['map_url']??'');$date=$_POST['event_date']??'';$time=$_POST['start_time']??'';$cap=(int)($_POST['capacity']??0);
  if(!$title||!$cat||!$venue||!preg_match('/^\d{4}-\d{2}-\d{2}$/',$date)||!preg_match('/^\d{2}:\d{2}$/',$time)||$cap<1){flash('danger','Complete all required fields and use a capacity of at least 1.');redirect('admin_events.php'.($id?'?edit='.$id:''));}
+ // Map link is optional, but if given it must be a web link (http/https).
+ if($map!=='' && (!preg_match('~^https?://~i',$map) || strlen($map)>500)){flash('danger','Map link must start with http:// or https:// (paste the Google Maps share link).');redirect('admin_events.php'.($id?'?edit='.$id:''));}
+ $map=$map!==''?$map:null;
  $tickets=parse_tickets($_POST['tickets']??'');
- if($act==='save' && $id){db_run('UPDATE events SET title=?,description=?,category=?,venue=?,event_date=?,start_time=?,capacity=? WHERE id=?',[$title,$desc,$cat,$venue,$date,$time.':00',$cap,$id]);flash('success','Event updated.');}
- else{db_run('INSERT INTO events(title,description,category,venue,event_date,start_time,capacity,created_by) VALUES(?,?,?,?,?,?,?,?)',[$title,$desc,$cat,$venue,$date,$time.':00',$cap,$_SESSION['user']['id']]);$id=(int)db()->lastInsertId();flash('success','Event created.');}
+ if($act==='save' && $id){db_run('UPDATE events SET title=?,description=?,category=?,venue=?,map_url=?,event_date=?,start_time=?,capacity=? WHERE id=?',[$title,$desc,$cat,$venue,$map,$date,$time.':00',$cap,$id]);flash('success','Event updated.');}
+ else{db_run('INSERT INTO events(title,description,category,venue,map_url,event_date,start_time,capacity,created_by) VALUES(?,?,?,?,?,?,?,?,?)',[$title,$desc,$cat,$venue,$map,$date,$time.':00',$cap,$_SESSION['user']['id']]);$id=(int)db()->lastInsertId();flash('success','Event created.');}
  // Ticket types: replace the list (existing registrations keep the ticket name and amount they chose).
  db_run('DELETE FROM event_tickets WHERE event_id=?',[$id]);
  foreach($tickets as $i=>$t) db_run('INSERT INTO event_tickets(event_id,name,price,sort_order) VALUES(?,?,?,?)',[$id,$t[0],$t[1],$i]);
@@ -38,7 +41,7 @@ if($view){
 render_head('Manage Events'); ?><body>
     <?php render_sidebar([['Dashboard','bi-grid','dashboard.php'],
     ['Events','bi-calendar3',  'admin_events.php',true],
-    ['Participants','bi-people','admin_participants.php'],
+    ['Participants','bi-people','admin_participants.php'],['Student letters','bi-mortarboard','admin_waivers.php'],
    ['Check-in',         'bi-upc-scan',   'checkin.php'],
   ['Events Summary',    'bi-calendar-event', 'summary.php'],
   ['Event reports',    'bi-file-earmark-spreadsheet', 'reports.php'],
@@ -117,6 +120,8 @@ render_head('Manage Events'); ?><body>
 </div><div class="col-md-6"><label class="form-label">Category *</label>
 <input class="form-control" name="category" required value="<?=e($edit['category']??'')?>"></div>
 <div class="col-md-6"><label class="form-label">Venue *</label><input class="form-control" name="venue" required value="<?=e($edit['venue']??'')?>">
+</div><div class="col-12"><label class="form-label">Map link <span class="sub">(optional: paste the Google Maps share link so people can find the place. If empty, a map is found from the venue name)</span></label>
+<input class="form-control" type="url" name="map_url" maxlength="500" placeholder="https://maps.app.goo.gl/..." value="<?=e($edit['map_url']??'')?>">
 </div><div class="col-12"><label class="form-label">Description * <span class="sub">(long text is fine – line breaks are kept)</span>
 </label>
 <textarea class="form-control" name="description" rows="10" required placeholder="Write the full event details: about, agenda, speakers, what to bring, dress code...">

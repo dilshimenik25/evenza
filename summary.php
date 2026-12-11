@@ -42,7 +42,7 @@ $paidPct     = $allRegs ? round($allPaid / $allRegs * 100) : 0;
 render_head('Events Summary'); ?>
 <body><?php render_sidebar([['Dashboard','bi-grid','dashboard.php'],
     ['Events','bi-calendar3',  'admin_events.php'],
-    ['Participants','bi-people','admin_participants.php'],
+    ['Participants','bi-people','admin_participants.php'],['Student letters','bi-mortarboard','admin_waivers.php'],
     ['Check-in',         'bi-upc-scan',   'checkin.php'],
     ['Events Summary',    'bi-calendar-event', 'summary.php',true],
     ['Event reports',    'bi-file-earmark-spreadsheet', 'reports.php'],

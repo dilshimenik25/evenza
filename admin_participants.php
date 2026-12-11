@@ -68,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $menu = [['Dashboard','bi-grid','dashboard.php'],
 ['Events',           'bi-calendar3',  'admin_events.php'],
-['Participants','bi-people','admin_participants.php',true],
+['Participants','bi-people','admin_participants.php',true],['Student letters','bi-mortarboard','admin_waivers.php'],
 ['Check-in',         'bi-upc-scan',   'checkin.php'],
 ['Events Summary',    'bi-calendar-event', 'summary.php'],
 ['Event reports',    'bi-file-earmark-spreadsheet', 'reports.php'],

@@ -78,6 +78,107 @@ function cert_sig(string $code, string $issued): string {
 /** 10-character ticket code (this is what the ticket QR code contains). */
 function new_ticket_code(): string { return strtoupper(bin2hex(random_bytes(5))); }
 
+
+/* ===================== MULTI-SEAT BOOKINGS ===================== */
+/* One registration row = ONE seat (own QR + own check-in). Seats bought together share a booking_ref.
+   School students can request ONE free seat by uploading a recommendation letter (waiver_status). */
+
+/** What this user already holds for an event. */
+function seat_booking_state(int $eventId, int $uid): array {
+  $r = db_row('SELECT COUNT(*) AS seats,
+                      COALESCE(SUM(payment_status <> "Paid" AND waiver_status <> "Pending"),0) AS unpaid_seats,
+                      COALESCE(SUM(IF(payment_status <> "Paid" AND waiver_status <> "Pending", amount_due, 0)),0) AS unpaid_amount,
+                      COALESCE(SUM(waiver_status = "Pending"),0) AS waiver_pending
+                 FROM registrations WHERE event_id = ? AND user_id = ?', [$eventId, $uid]) ?: [];
+  $code = db_val('SELECT ticket_code FROM registrations WHERE event_id = ? AND user_id = ? AND payment_status <> "Paid" AND waiver_status <> "Pending" ORDER BY id LIMIT 1', [$eventId, $uid]);
+  return ['seats' => (int)($r['seats'] ?? 0), 'unpaid_seats' => (int)($r['unpaid_seats'] ?? 0),
+          'unpaid_amount' => (float)($r['unpaid_amount'] ?? 0), 'unpaid_code' => (string)($code ?: ''),
+          'waiver_pending' => (int)($r['waiver_pending'] ?? 0)];
+}
+
+/** Save a school recommendation letter (PDF only, max 5 MB). Returns [relative path|null, error|null]. */
+function store_letter(?array $f, int $uid): array {
+  if (!$f || empty($f['name']) || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name']))
+    return [null, 'Please attach your school recommendation letter.'];
+  if ($f['size'] > 5 * 1024 * 1024) return [null, 'The letter must be 5 MB or smaller.'];
+  $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
+  $ok   = ['application/pdf' => 'pdf'];
+  if (!isset($ok[$mime]) || strtolower(pathinfo((string)$f['name'], PATHINFO_EXTENSION)) !== 'pdf') return [null, 'Please upload the letter as a PDF file.'];
+  $dir = __DIR__ . '/../uploads/letters';
+  if (!is_dir($dir)) { @mkdir($dir, 0755, true); @file_put_contents($dir . '/.htaccess', "Require all denied\n"); }
+  $name = 'letter_' . $uid . '_' . bin2hex(random_bytes(6)) . '.' . $ok[$mime];
+  if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) return [null, 'Could not save the file. Please try again.'];
+  return ['uploads/letters/' . $name, null];
+}
+
+/** The booking card / status a signed-in participant sees on an event page (used by both views of event.php). */
+function participant_action_html(array $ev, array $tickets, int $left, int $uid, bool $scan = false): string {
+  $bk    = seat_booking_state((int)$ev['id'], $uid);
+  $allow = max(0, MAX_SEATS_PER_BOOKING - $bk['seats']);
+  $w     = $scan ? ' w-100' : '';
+  $view  = '<a href="my_tickets.php" class="btn btn-outline-secondary' . $w . '">You hold ' . $bk['seats'] . ' seat(s) · View tickets</a>';
+
+  if ($bk['unpaid_seats'])
+    return '<a href="payment.php?code=' . rawurlencode($bk['unpaid_code']) . '" class="btn btn-evenza' . $w . '">'
+         . (int)$bk['unpaid_seats'] . ' seat(s) reserved · Pay ' . e(fmt_lkr($bk['unpaid_amount'])) . '</a>';
+  if ($bk['waiver_pending'])
+    return '<div class="book-note"><i class="bi bi-hourglass-split me-1"></i>Your school-student request is <b>waiting for admin approval</b>.</div>'
+         . '<a href="my_tickets.php" class="btn btn-outline-secondary' . $w . '">View request status</a>';
+  if ($left <= 0) return $bk['seats'] ? $view : '<button class="btn btn-secondary' . $w . '" disabled>Fully booked</button>';
+  if ($allow <= 0) return $view;
+
+  $max = min($allow, $left);
+  $hasPaid = false; foreach ($tickets as $t) if ((float)$t['price'] > 0) $hasPaid = true;
+  $canSchool = $hasPaid && $bk['seats'] === 0;          // free seat only on a first booking of a paid event
+  $first = $tickets ? (float)$tickets[0]['price'] : 0.0;
+
+  ob_start(); ?>
+<form method="post" action="browse_events.php" enctype="multipart/form-data" class="book-card" id="bookForm" data-max="<?= (int)$max ?>">
+  <?= csrf_field() ?>
+  <input type="hidden" name="action" value="register"><input type="hidden" name="event_id" value="<?= (int)$ev['id'] ?>">
+  <div class="book-title"><i class="bi bi-ticket-perforated me-2"></i><?= $bk['seats'] ? 'Book more seats' : 'Book your seats' ?></div>
+
+  <?php if (count($tickets) > 1): ?>
+    <div class="book-lbl">Ticket type</div>
+    <div class="ticket-pick mb-3">
+      <?php foreach ($tickets as $i => $t): ?>
+        <label class="ticket-opt"><input type="radio" name="ticket_id" value="<?= (int)$t['id'] ?>" data-price="<?= e((string)(float)$t['price']) ?>" <?= $i === 0 ? 'checked' : '' ?>>
+          <span><b><?= e($t['name']) ?></b><em><?= e(fmt_lkr($t['price'])) ?></em></span></label>
+      <?php endforeach; ?>
+    </div>
+  <?php elseif ($tickets): ?>
+    <input type="hidden" name="ticket_id" value="<?= (int)$tickets[0]['id'] ?>" data-price="<?= e((string)$first) ?>">
+  <?php endif; ?>
+
+  <?php if ($canSchool): ?>
+    <div class="book-lbl">How will you pay?</div>
+    <div class="pay-choice mb-3">
+      <label class="ticket-opt"><input type="radio" name="pay_method" value="pay" checked><span><b><i class="bi bi-credit-card me-1"></i>Pay online</b><em>Visa / Mastercard</em></span></label>
+      <label class="ticket-opt" id="schoolOpt"><input type="radio" name="pay_method" value="school"><span><b><i class="bi bi-mortarboard me-1"></i>School student</b><em>No payment</em></span></label>
+    </div>
+    <div class="school-box mb-3" id="schoolBox" hidden>
+      <div class="small mb-2">Upload your <b>school recommendation letter</b>. An admin will check it. If approved, your ticket is <b>free</b> (1 seat per student).</div>
+      <input class="form-control form-control-sm" type="file" name="letter" id="letterFile" accept="application/pdf,.pdf">
+      <div class="sub mt-1">PDF only · max 5 MB</div>
+    </div>
+  <?php endif; ?>
+
+  <div class="book-row" id="seatRow">
+    <div><div class="book-lbl mb-0">Seats</div><div class="sub">Each seat gets its own QR ticket · max <?= (int)$max ?></div></div>
+    <div class="stepper">
+      <button type="button" data-step="-1" aria-label="Fewer seats"><i class="bi bi-dash-lg"></i></button>
+      <input type="text" name="quantity" value="1" readonly aria-label="Number of seats">
+      <button type="button" data-step="1" aria-label="More seats"><i class="bi bi-plus-lg"></i></button>
+    </div>
+  </div>
+
+  <div class="book-total"><span>Total</span><b id="bookTotal"><?= e(fmt_lkr($first)) ?></b></div>
+  <button class="btn btn-evenza w-100 book-submit" type="submit"><i class="bi bi-check2-circle me-1"></i><span id="bookBtnText"><?= $scan ? 'Join this event' : 'Reserve seats' ?></span></button>
+</form>
+<?php if ($bk['seats']): ?><div class="mt-2"><?= $view ?></div><?php endif;
+  return ob_get_clean();
+}
+
 /* ===================== QR CHECK-IN (used by checkin.php and the dashboard) ===================== */
 
 /**
@@ -93,7 +194,8 @@ function checkin_ticket(string $raw, int $eventId = 0): array {
   $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $raw));
 
   $r = db_row('SELECT r.id, r.status, r.payment_status, r.ticket_name, r.event_id,
-                      e.title, e.event_date, e.start_time, u.full_name
+                      e.title, e.event_date, e.start_time,
+                      IF(r.guest_name IS NULL, u.full_name, CONCAT(r.guest_name, " · ", u.full_name)) AS full_name
                  FROM registrations r
                  JOIN events e ON e.id = r.event_id
                  JOIN users  u ON u.id = r.user_id
@@ -140,9 +242,9 @@ function checkin_feed(int $eventId = 0): array {
   $recent = array_map(fn($x) => [
       'name' => $x['full_name'], 'event' => $x['title'], 'code' => $x['ticket_code'],
       'time' => date('g:i A', strtotime($x['checked_in_at'])), 'status' => $x['status'],
-    ], db_all("SELECT u.full_name, e.title, r.ticket_code, a.checked_in_at, a.status $from
+    ], db_all("SELECT IF(r.guest_name IS NULL, u.full_name, CONCAT(r.guest_name, ' · ', u.full_name)) AS full_name, e.title, r.ticket_code, a.checked_in_at, a.status $from
                 WHERE $w AND a.id IS NOT NULL ORDER BY a.checked_in_at DESC, a.id DESC LIMIT 12", $p));
-  $waiting = db_all("SELECT u.full_name AS name, e.title AS event, r.ticket_code AS code, COALESCE(r.ticket_name,'') AS ticket $from
+  $waiting = db_all("SELECT IF(r.guest_name IS NULL, u.full_name, CONCAT(r.guest_name, ' · ', u.full_name)) AS name, e.title AS event, r.ticket_code AS code, COALESCE(r.ticket_name,'') AS ticket $from
                       WHERE $w AND r.status = 'Approved' AND a.id IS NULL ORDER BY u.full_name LIMIT 300", $p);
   return ['expected' => $expected, 'present' => $present, 'late' => $late,
           'in' => $present + $late, 'left' => max(0, $expected - $present - $late),

@@ -274,3 +274,23 @@ tfoot.sum-total td{font-weight:700;background:#faf5ff;border-top:2px solid var(-
 .tk-side .tk-qr img,.tk-side .tk-qr canvas{width:130px!important;height:130px!important}
 .tk-noqr{font-size:3.5rem;color:#d1d5db}
 @media(max-width:640px){.tk{flex-direction:column}.tk-side{width:auto;border-left:0;border-top:2px dashed var(--ev-line);padding:16px 0 0}}
+
+/* ---------- Booking card (event page): seats stepper, payment choice, school-student letter ---------- */
+.book-card{background:#fff;border:1.5px solid var(--ev-line);border-radius:16px;padding:18px;max-width:460px;text-align:left}
+.scan-actions .book-card{max-width:none;border:0;padding:0}
+.book-title{font-weight:700;font-size:1.05rem;margin-bottom:14px}
+.book-lbl{font-weight:600;font-size:.85rem;margin-bottom:6px}
+.pay-choice{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pay-choice .ticket-opt span{flex-direction:column;gap:2px}
+.pay-choice .ticket-opt em{font-size:.78rem;color:var(--ev-muted);font-weight:600}
+.school-box{background:var(--ev-soft);border:1px dashed var(--ev-primary);border-radius:12px;padding:12px}
+.book-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--ev-line)}
+.stepper{display:flex;align-items:center;border:1.5px solid var(--ev-line);border-radius:12px;overflow:hidden;flex:none}
+.stepper button{width:40px;height:40px;border:0;background:#fff;color:var(--ev-primary);font-size:1rem;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.stepper button:hover:not(:disabled){background:var(--ev-soft)}
+.stepper button:disabled{color:#c4c4c4;cursor:not-allowed}
+.stepper input{width:46px;height:40px;border:0;border-left:1.5px solid var(--ev-line);border-right:1.5px solid var(--ev-line);text-align:center;font-weight:700;font-size:1.05rem;background:#fff}
+.book-total{display:flex;justify-content:space-between;align-items:center;padding:12px 0 14px;border-top:1px solid var(--ev-line);font-size:1.05rem}
+.book-total b{color:var(--ev-primary);font-size:1.2rem}
+.book-note{background:var(--ev-warn-bg);color:var(--ev-warn);border-radius:12px;padding:10px 12px;font-size:.9rem;margin-bottom:8px}
+@media(max-width:420px){.pay-choice{grid-template-columns:1fr}}

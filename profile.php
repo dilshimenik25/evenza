@@ -27,7 +27,7 @@ render_head('My Profile'); ?><body><?php render_sidebar(($_SESSION['user']['role
 ['My Profile','bi-person','profile.php',true]] : 
 [['Dashboard','bi-grid','dashboard.php'],
 ['Events','bi-calendar3',  'admin_events.php'],
-['Participants','bi-people','admin_participants.php'],
+['Participants','bi-people','admin_participants.php'],['Student letters','bi-mortarboard','admin_waivers.php'],
 ['Check-in',         'bi-upc-scan',   'checkin.php'],
 ['Events Summary',    'bi-calendar-event', 'summary.php'],
 ['Event reports',    'bi-file-earmark-spreadsheet', 'reports.php'],['My Profile','bi-person','profile.php',true]]),$_SESSION['user']); ?><div class="app-main"><?php render_topbar($_SESSION['user']['role']==='Administrator' ? 'Admin area' : 'Participant area','My profile'); ?><main class="content"><h1 class="h3 fw-bold mb-3">My Profile</h1><?=flash_render()?>
