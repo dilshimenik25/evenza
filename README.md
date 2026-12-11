@@ -5,14 +5,8 @@
 2. Start Apache and MySQL.
 3. **If you already have an EvenzA database/data:** do NOT re-import `database/schema.sql`. In phpMyAdmin select the `evenza` database, open **Import**, and import `database/upgrade_existing.sql`. This safe upgrade adds only missing columns and preserves existing rows.
 4. **For a brand-new demo database only:** import `database/schema.sql`. Warning: this demo setup file drops and recreates tables, so it deletes existing table data.
-5. Confirm the database settings in `includes/config.php` (default XAMPP: root with an empty password).
+5. Confirm the database settings in `includes/config.php`.
 6. Open `http://localhost/evenza/`.
-
-### Fixing `Unknown column 'r.payment_status'`
-This means the database was not upgraded to the version expected by the PHP pages. Run `database/upgrade_existing.sql` in phpMyAdmin while the `evenza` database is selected, then refresh `participant.php`. Do not add columns one by one and do not run the destructive demo schema over a database with data.
-
-
-Change demo passwords before using this beyond a class demonstration.
 
 ## Features
 - Public event browsing with category/search filters.
@@ -47,18 +41,13 @@ Bootstrap is used for layout. No real payment gateway or external email service 
 - `certificates.php`: separate certificate library with the total earned count and view/print-to-PDF links.
 - `certificate.php`: individual printable certificate; only issued certificates can be viewed.
 
-For an existing database, back it up and import `database/upgrade_existing.sql` after selecting the `evenza` database. Do not import `schema.sql` over a database containing data because it drops/recreates tables. The demo payment is simulated only. Configure PHP mail in XAMPP for actual email delivery.
-
+The demo payment is simulated only. Configure PHP mail in XAMPP for actual email delivery.
 
 ### Password reset
 - The login page's **Forgot Password?** link opens `forgot_password.php`.
-- Reset emails are sent with PHP `mail()`. Configure SMTP/mail in your local PHP/XAMPP setup for actual email delivery.
-- The reset link expires after 30 minutes and is single-use. `reset_password.php` includes eye buttons on both password fields to toggle masked/visible text.
-- Run `database/upgrade_existing.sql` on an existing database to create the `password_resets` table safely.
 
 ### Change Password
 The Forgot Password page (`forgot_password.php`) contains one form for the account email, new password, and confirmation. The eye icons show or hide each password. This direct email-based reset is intended only for a university/demo project; a production system should verify ownership using a one-time email reset link before changing a password.
-
 
 
 ## Multi-seat booking + school-student free tickets
