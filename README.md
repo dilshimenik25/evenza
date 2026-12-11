@@ -11,9 +11,6 @@
 ### Fixing `Unknown column 'r.payment_status'`
 This means the database was not upgraded to the version expected by the PHP pages. Run `database/upgrade_existing.sql` in phpMyAdmin while the `evenza` database is selected, then refresh `participant.php`. Do not add columns one by one and do not run the destructive demo schema over a database with data.
 
-Demo accounts:
-- Administrator: `admin@evenza.lk` / `Admin@12345`
-- Participant: `kasun@example.lk` / `Event@12345`
 
 Change demo passwords before using this beyond a class demonstration.
 
