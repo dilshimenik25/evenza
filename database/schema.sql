@@ -37,6 +37,7 @@ CREATE TABLE events (
   description TEXT NOT NULL,
   category    VARCHAR(255) NOT NULL,           -- one or many, e.g. 'Workshop, Career'
   venue       VARCHAR(150) NOT NULL,
+  map_url     VARCHAR(500) NULL,                  -- optional Google Maps link
   event_date  DATE NOT NULL,                  -- first day
   end_date    DATE NULL,                      -- last day (NULL = one-day event)
   start_time  TIME NOT NULL,
