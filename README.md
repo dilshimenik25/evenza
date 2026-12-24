@@ -17,8 +17,6 @@ Create events, let people register and pay (simulated), check them in with QR co
 ALTER TABLE events ADD COLUMN IF NOT EXISTS map_url VARCHAR(500) NULL AFTER venue;
 ```
 
-Demo accounts: Administrator `admin@evenza.lk` / `Admin@12345`, participant `kasun@example.lk` / `Event@12345`.
-
 ## Folder structure
 ```
 evenza/
