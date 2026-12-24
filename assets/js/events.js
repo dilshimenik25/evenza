@@ -5,7 +5,7 @@
   function apply() {
     var t = q.value.trim().toLowerCase(), shown = 0;
     items.forEach(function (el) {
-      var ok = (!cat || el.dataset.cat === cat) && (!t || el.dataset.text.indexOf(t) !== -1);
+      var ok = (!cat || el.dataset.cat.indexOf('|' + cat + '|') !== -1) && (!t || el.dataset.text.indexOf(t) !== -1);
       el.style.display = ok ? '' : 'none';
       if (ok) shown++;
     });

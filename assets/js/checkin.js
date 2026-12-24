@@ -20,7 +20,7 @@
     feed.recent.forEach(function (r) {
       var row = el('div', 'row-item');
       row.appendChild(el('div', 'mini-avatar', initials(r.name)));
-      var mid = el('div', 'flex-grow-1'); mid.appendChild(el('div', 'fw-semibold', r.name)); mid.appendChild(el('div', 'sub', r.event));
+      var mid = el('div', 'flex-grow-1'); mid.appendChild(el('div', 'fw-semibold', r.name + (r.seats > 1 ? ' · ' + r.seats + ' seats' : ''))); mid.appendChild(el('div', 'sub', r.event));
       row.appendChild(mid); row.appendChild(el('span', 'sub', r.time)); row.appendChild(el('span', 'pill ' + r.status, r.status));
       box.appendChild(row);
     });
@@ -33,10 +33,12 @@
     list.forEach(function (w) {
       var row = el('div', 'row-item');
       row.appendChild(el('div', 'mini-avatar', initials(w.name)));
-      var mid = el('div', 'flex-grow-1'); mid.appendChild(el('div', 'fw-semibold', w.name));
+      var mid = el('div', 'flex-grow-1'); mid.appendChild(el('div', 'fw-semibold', w.name + (w.seats > 1 ? ' · ' + w.seats + ' seats' : '')));
       mid.appendChild(el('div', 'sub', w.event + (w.ticket ? ' · ' + w.ticket : '') + ' · ' + w.code)); row.appendChild(mid);
+      var num = null;
+      if (w.seats > 1) { num = el('input', 'form-control form-control-sm'); num.type = 'number'; num.min = 1; num.max = w.seats; num.value = w.seats; num.style.width = '64px'; num.title = 'How many seats are arriving now'; row.appendChild(num); }
       var b = el('button', 'btn-mini', 'Check in'); b.type = 'button';
-      b.addEventListener('click', function () { send(w.code); });
+      b.addEventListener('click', function () { send(w.code, num ? num.value : ''); });
       row.appendChild(b); box.appendChild(row);
     });
   }
@@ -54,11 +56,11 @@
     try { if (navigator.vibrate) navigator.vibrate(res.ok ? 60 : [80, 60, 80]); } catch (e) {}
   }
 
-  /* ---------- talking to checkin.php ---------- */
-  function send(code) {
+  /* ---------- talking to admin/checkin.php ---------- */
+  function send(code, seats) {
     if (busy) return; busy = true;
-    var body = new URLSearchParams({ csrf: C.csrf, code: code, event_id: C.event, action: 'checkin' });
-    fetch('checkin.php', { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: body, credentials: 'same-origin' })
+    var body = new URLSearchParams({ csrf: C.csrf, code: code, event_id: C.event, action: 'checkin', seats: seats || '' });
+    fetch('admin/checkin.php', { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: body, credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
       .then(function (res) { if (res.feed) { feed = res.feed; drawAll(); } showResult(res); })
       .catch(function () { showResult({ ok: false, level: 'danger', msg: 'Could not reach the server. Your session may have expired: reload the page.' }); })
@@ -66,11 +68,12 @@
   }
   function refresh() {
     if (busy || document.hidden) return;
-    fetch('checkin.php?feed=1&event=' + C.event, { credentials: 'same-origin', cache: 'no-store' })
+    fetch('admin/checkin.php?feed=1&event=' + C.event, { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.json(); }).then(function (f) { feed = f; drawAll(); }).catch(function () {});
   }
 
-  form.addEventListener('submit', function (ev) { ev.preventDefault(); if (input.value.trim()) send(input.value); });
+  var seatsInput = $('seatsInput');
+  form.addEventListener('submit', function (ev) { ev.preventDefault(); if (input.value.trim()) send(input.value, seatsInput ? seatsInput.value : ''); if (seatsInput) seatsInput.value = ''; });
   $('waitSearch').addEventListener('input', drawWaiting);
   setInterval(refresh, 10000);   // other doors / other staff show up here too
   drawAll();

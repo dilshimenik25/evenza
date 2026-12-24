@@ -1,8 +1,9 @@
-/includes/config.php
-/includes/db.php
-/includes/mailer.php
 /uploads/profiles/*
 !/uploads/profiles/.gitkeep
+/uploads/letters/*.pdf
+/uploads/letters/*.jpg
+/uploads/letters/*.png
+/uploads/letters/*.webp
 .env
 /vendor/
 /node_modules/

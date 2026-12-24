@@ -1,6 +1,6 @@
 <?php
 // DEMO-ONLY checkout. The card form is validated and then thrown away: card details are NEVER stored, logged or e-mailed.
-require __DIR__ . '/includes/auth.php'; require_role(['Participant']);
+require __DIR__ . '/../includes/auth.php'; require_role(['Participant']);
 $uid = (int)$_SESSION['user']['id'];
 
 function luhn_ok(string $n): bool {
@@ -11,17 +11,17 @@ function luhn_ok(string $n): bool {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $code = strtoupper(trim($_POST['ticket_code'] ?? ''));
-  $back = 'payment.php?code=' . rawurlencode($code);
+  $back = 'participant/payment.php?code=' . rawurlencode($code);
   if (!csrf_ok()) { flash('danger', 'Session expired. Please try again.'); redirect($back); }
   $r = db_row('SELECT r.id, r.ticket_code, COALESCE(r.booking_ref, r.ticket_code) AS ref, r.payment_status, r.waiver_status, e.title
                  FROM registrations r JOIN events e ON e.id = r.event_id
-                WHERE r.ticket_code = ? AND r.user_id = ?', [$code, $uid]);
-  if (!$r) { flash('danger', 'Registration not found.'); redirect('payment.php'); }
-  if ($r['waiver_status'] === 'Pending') { flash('info', 'Your school-student request is still waiting for admin approval.'); redirect('my_tickets.php'); }
+                WHERE r.ticket_code = ? AND r.user_id = ? AND e.deleted_at IS NULL', [$code, $uid]);
+  if (!$r) { flash('danger', 'Registration not found.'); redirect('participant/payment.php'); }
+  if ($r['waiver_status'] === 'Pending') { flash('info', 'Your school-student request is still waiting for admin approval.'); redirect('participant/my_tickets.php'); }
   // One payment covers every unpaid seat that was booked together (same booking_ref).
   $agg = db_row('SELECT COUNT(*) AS seats, COALESCE(SUM(amount_due),0) AS total FROM registrations
                   WHERE user_id = ? AND COALESCE(booking_ref, ticket_code) = ? AND payment_status <> "Paid" AND waiver_status <> "Pending"', [$uid, $r['ref']]);
-  if (!$agg || (int)$agg['seats'] === 0) { flash('info', 'This booking is already paid.'); redirect('my_tickets.php'); }
+  if (!$agg || (int)$agg['seats'] === 0) { flash('info', 'This booking is already paid.'); redirect('participant/my_tickets.php'); }
 
   // ---- validate the (fake) card form; nothing below is saved ----
   $holder = trim($_POST['holder'] ?? '');
@@ -35,20 +35,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   elseif (!preg_match('/^\d{3,4}$/', $cvv))           $err = 'Enter the 3 or 4 digit security code.';
   if ($err) { flash('danger', $err); redirect($back); }
 
-  $ref = 'SIM-' . strtoupper(bin2hex(random_bytes(5)));
+  $ref = strtoupper(bin2hex(random_bytes(5)));
   db_run('UPDATE registrations SET payment_status="Paid", status="Approved", payment_reference=?, payment_amount=amount_due
            WHERE user_id=? AND COALESCE(booking_ref, ticket_code)=? AND payment_status<>"Paid" AND waiver_status<>"Pending"', [$ref, $uid, $r['ref']]);
   $user = db_row('SELECT email, full_name FROM users WHERE id = ?', [$uid]);
-  $body = "Hi {$user['full_name']},\n\nYour simulated payment is complete and your registration is confirmed ({$agg['seats']} seat(s)).\nEvent: {$r['title']}\nRegistration code: {$r['ticket_code']}\nReference: {$ref}\n\nThis is a university-project simulation; no real payment was taken.\n\nEvenzA";
+  $body = "Hi {$user['full_name']},\n\nYour simulated payment is complete and your registration is confirmed ({$agg['seats']} seat(s)).\nEvent: {$r['title']}\nRegistration code: {$r['ticket_code']}\nReceipt number: {$ref}\n\nThis is a university-project simulation; no real payment was taken.\n\nEvenzA";
   @mail($user['email'], 'EvenzA registration confirmed: ' . $r['title'], $body, "From: no-reply@evenza.local\r\n");
-  flash('success', 'Payment successful. Your registration is confirmed. Receipt: ' . $ref);
-  redirect('my_tickets.php');
+  redirect('participant/payment.php?receipt=' . rawurlencode($ref));
 }
 
+// Receipt page shown right after a successful payment.
+$receiptRef = trim($_GET['receipt'] ?? '');
+$receipt = null;
+if ($receiptRef !== '') {
+  $receipt = db_row('SELECT e.title, e.event_date, e.end_date, e.venue, r.ticket_name, r.payment_reference, COUNT(*) AS seats, COALESCE(SUM(r.payment_amount),0) AS paid
+                       FROM registrations r JOIN events e ON e.id = r.event_id
+                      WHERE r.user_id = ? AND r.payment_reference = ? GROUP BY e.id, r.ticket_name, r.payment_reference', [$uid, $receiptRef]);
+}
 $selectedCode = strtoupper(trim($_GET['code'] ?? ''));
 $sel = $selectedCode === '' ? null : db_row('SELECT r.ticket_code, COALESCE(r.booking_ref, r.ticket_code) AS ref, r.ticket_name, r.payment_status, e.title, e.event_date, e.venue
                                                FROM registrations r JOIN events e ON e.id = r.event_id
-                                              WHERE r.ticket_code = ? AND r.user_id = ?', [$selectedCode, $uid]);
+                                              WHERE r.ticket_code = ? AND r.user_id = ? AND e.deleted_at IS NULL', [$selectedCode, $uid]);
 $seats = 0; $total = 0.0;
 if ($sel) {
   $agg = db_row('SELECT COUNT(*) AS seats, COALESCE(SUM(amount_due),0) AS total FROM registrations
@@ -57,25 +64,52 @@ if ($sel) {
 }
 $unpaid = db_all('SELECT MIN(r.ticket_code) AS ticket_code, r.ticket_name, COUNT(*) AS seats, SUM(r.amount_due) AS amount_due, e.title, e.event_date
                     FROM registrations r JOIN events e ON e.id = r.event_id
-                   WHERE r.user_id = ? AND r.payment_status <> "Paid" AND r.waiver_status <> "Pending" AND e.event_date >= CURDATE()
+                   WHERE r.user_id = ? AND r.payment_status <> "Paid" AND r.waiver_status <> "Pending" AND COALESCE(e.end_date, e.event_date) >= CURDATE() AND e.deleted_at IS NULL
                    GROUP BY COALESCE(r.booking_ref, r.ticket_code), r.ticket_name, e.title, e.event_date
                    ORDER BY e.event_date', [$uid]);
 $user = $_SESSION['user'];
 render_head('Payment'); ?>
 <body>
-<?php render_sidebar([['Dashboard','bi-grid','participant.php'],['Browse Events','bi-calendar3','browse_events.php'],['My Tickets','bi-ticket-perforated','my_tickets.php'],['Certificates','bi-award','certificates.php'],['My Profile','bi-person','profile.php']], $user); ?>
+<?php render_sidebar(role_menu('Participant', 'participant/my_tickets.php'), $user); ?>
 <div class="app-main">
 <?php render_topbar('Participant area', 'Payment'); ?>
 <main class="content">
 <?= flash_render() ?>
-<h1 class="h3 fw-bold mb-1">Payment</h1>
-<p class="sub mb-4">Demo checkout only. Do not enter a real card. Nothing is stored and no money is taken.</p>
+<?php if ($receipt): ?>
+<div class="cardx receipt">
+  <div class="tick"><i class="bi bi-check-lg"></i></div>
+  <h1 class="h3 fw-bold mb-1">Payment successful</h1>
+  <p class="sub mb-0">Your registration is confirmed. Your QR ticket is ready in My Tickets.</p>
+  <div class="rows">
+    <div><span>Receipt number</span><span class="code"><?= e(receipt_no($receipt['payment_reference'])) ?></span></div>
+    <div><span>Event</span><span><?= e($receipt['title']) ?></span></div>
+    <div><span>Date</span><span><?= e(ev_dates($receipt)) ?></span></div>
+    <div><span>Venue</span><span><?= e($receipt['venue']) ?></span></div>
+    <div><span>Ticket</span><span><?= (int)$receipt['seats'] ?> × <?= e($receipt['ticket_name'] ?: 'General ticket') ?></span></div>
+    <div><span>Amount paid</span><span><?= (float)$receipt['paid'] > 0 ? e(fmt_lkr($receipt['paid'])) : 'Free' ?></span></div>
+    <div><span>Payment method</span><span>Demo card (simulated)</span></div>
+  </div>
+  <div class="d-flex gap-2 justify-content-center flex-wrap">
+    <a class="btn btn-evenza" href="participant/my_tickets.php"><i class="bi bi-qr-code me-1"></i>View my QR ticket</a>
+    <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print receipt</button>
+    <a class="btn btn-outline-secondary" href="participant/browse_events.php">Browse more events</a>
+  </div>
+</div>
+</main><?php render_footer(); ?></div></body></html>
+<?php exit; endif; ?>
+<div class="page-head"><div class="ph-text"><h1>Payment</h1><p>Secure checkout for your booking. This is a demo: use the test card below, no real money is taken.</p></div></div>
+<div class="pay-steps"><div class="s"><b><i class="bi bi-check2"></i></b>Choose seats</div><div class="bar"></div><div class="s on"><b>2</b>Payment</div><div class="bar"></div><div class="s"><b>3</b>Get QR ticket</div></div>
 
 <?php if ($sel && $seats > 0): $amt = $total > 0 ? 'LKR ' . number_format($total, 2) : 'Free'; ?>
 <div class="row g-4" style="max-width:980px">
   <div class="col-lg-7">
     <div class="cardx">
       <h2 class="h5 fw-bold mb-3"><i class="bi bi-credit-card me-2"></i>Card details</h2>
+      <div class="vcard" aria-hidden="true">
+        <div class="d-flex justify-content-between align-items-center"><div class="chip"></div><i class="bi bi-wifi fs-4" style="transform:rotate(90deg)"></i></div>
+        <div class="num" id="pvNum">•••• •••• •••• ••••</div>
+        <div class="row2"><div>Card holder<b id="pvName">YOUR NAME</b></div><div class="text-end">Expires<b id="pvExp">MM/YY</b></div></div>
+      </div>
       <form method="post" autocomplete="off" novalidate><?= csrf_field() ?>
         <input type="hidden" name="ticket_code" value="<?= e($sel['ticket_code']) ?>">
         <div class="mb-3"><label class="form-label" for="holder">Name on card</label>
@@ -88,8 +122,8 @@ render_head('Payment'); ?>
           <div class="col-6"><label class="form-label" for="cvv">Security code (CVV)</label>
             <input class="form-control" id="cvv" name="cvv" inputmode="numeric" maxlength="4" placeholder="123" type="password" required></div>
         </div>
-        <button class="btn btn-evenza w-100" type="submit"><i class="bi bi-lock me-1"></i>Pay <?= e($amt) ?></button>
-        <div class="sub mt-2 text-center">Demo card: 4242 4242 4242 4242, any future date, any 3 digits.</div>
+        <button class="btn btn-evenza btn-lg w-100" type="submit"><i class="bi bi-lock-fill"></i>Pay <?= e($amt) ?> securely</button>
+        <div class="secure-note mt-3"><i class="bi bi-shield-check fs-5"></i><div><b>Demo payment.</b> Test card: <span class="code">4242 4242 4242 4242</span>, any future date, any 3 digits. Card details are never saved.</div></div>
       </form>
     </div>
   </div>
@@ -100,9 +134,9 @@ render_head('Payment'); ?>
       <div class="sub"><?= date('D, M j, Y', strtotime($sel['event_date'])) ?> · <?= e($sel['venue']) ?></div>
       <hr>
       <div class="d-flex justify-content-between"><span><?= (int)$seats ?> × <?= e($sel['ticket_name'] ?: 'General ticket') ?></span><span><?= e($amt) ?></span></div>
-      <div class="d-flex justify-content-between fw-bold mt-2"><span>Total</span><span><?= e($amt) ?></span></div>
+      <div class="pay-total"><span>Total</span><span><?= e($amt) ?></span></div>
       <div class="sub mt-3">Registration code <span class="code"><?= e($sel['ticket_code']) ?></span></div>
-      <a class="btn-mini mt-3 d-inline-block" href="my_tickets.php"><i class="bi bi-arrow-left me-1"></i>Back to My Tickets</a>
+      <a class="btn-mini mt-3 d-inline-block" href="participant/my_tickets.php">Back to My Tickets</a>
     </div>
   </div>
 </div>
@@ -110,15 +144,20 @@ render_head('Payment'); ?>
 // tidy typing only (spaces in the card number, slash in the expiry); nothing is sent anywhere else
 document.getElementById('card').addEventListener('input',function(){this.value=this.value.replace(/\D/g,'').slice(0,19).replace(/(.{4})/g,'$1 ').trim();});
 document.getElementById('expiry').addEventListener('input',function(){var v=this.value.replace(/\D/g,'').slice(0,4);this.value=v.length>2?v.slice(0,2)+'/'+v.slice(2):v;});
+// live preview on the card picture (nothing leaves this page)
+function pv(id,src,fallback,fmt){var el=document.getElementById(id),i=document.getElementById(src);i.addEventListener('input',function(){el.textContent=fmt?fmt(i.value)||fallback:(i.value||fallback);});}
+pv('pvNum','card','•••• •••• •••• ••••',function(v){var d=v.replace(/\D/g,'');return (d+'•'.repeat(16)).slice(0,16).replace(/(.{4})/g,'$1 ').trim();});
+pv('pvName','holder','YOUR NAME',function(v){return v.toUpperCase();});
+pv('pvExp','expiry','MM/YY');
 </script>
 <?php else: ?>
 <div class="cardx" style="max-width:760px">
   <h2 class="h5 fw-bold mb-3">Registrations waiting for payment</h2>
-  <?php if (!$unpaid): ?><div class="sub">Nothing to pay right now. <a href="my_tickets.php">Go to My Tickets</a></div><?php endif; ?>
+  <?php if (!$unpaid): ?><div class="sub">Nothing to pay right now. <a href="participant/my_tickets.php">Go to My Tickets</a></div><?php endif; ?>
   <?php foreach ($unpaid as $u): $a = (float)$u['amount_due'] > 0 ? 'LKR ' . number_format((float)$u['amount_due'], 2) : 'Free'; ?>
     <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
       <div><div class="fw-semibold"><?= e($u['title']) ?></div><div class="sub"><?= date('M j, Y', strtotime($u['event_date'])) ?> · <?= (int)$u['seats'] ?> × <?= e($u['ticket_name'] ?: 'General ticket') ?> · <?= e($a) ?></div></div>
-      <a class="btn btn-evenza btn-sm" href="payment.php?code=<?= rawurlencode($u['ticket_code']) ?>">Pay</a>
+      <a class="btn btn-evenza btn-sm" href="participant/payment.php?code=<?= rawurlencode($u['ticket_code']) ?>">Pay</a>
     </div>
   <?php endforeach; ?>
 </div>

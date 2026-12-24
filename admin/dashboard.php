@@ -1,14 +1,14 @@
 <?php
 // ADMIN dashboard. All numbers on this page come from the database.
-require __DIR__ . '/includes/auth.php';
+require __DIR__ . '/../includes/auth.php';
 require_role(['Administrator']);
 $user = $_SESSION['user'];
 
-$categories = ['Career', 'Technology', 'Workshop', 'Networking', 'Other'];
+$categories = event_categories();   // same list as the check boxes in Manage Events
 
 /* ======================= ACTIONS (forms on this page post here) ======================= */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  if (!csrf_ok()) { flash('danger', 'Session expired. Please try again.'); redirect('dashboard.php'); }
+  if (!csrf_ok()) { flash('danger', 'Session expired. Please try again.'); redirect('admin/dashboard.php'); }
   $action = $_POST['action'] ?? '';
   try {
     switch ($action) {
@@ -19,18 +19,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $desc  = trim($_POST['description'] ?? '');
         $cat   = $_POST['category'] ?? '';
         $date  = $_POST['event_date'] ?? '';
+        $edate = ($_POST['end_date'] ?? '') ?: $date;
         $time  = $_POST['start_time'] ?? '';
+        $etime = $_POST['end_time'] ?? '';
         $cap   = (int) ($_POST['capacity'] ?? 0);
         $d = DateTime::createFromFormat('Y-m-d', $date);
         $t = DateTime::createFromFormat('H:i', $time);
+        $t2 = DateTime::createFromFormat('H:i', $etime);
         if ($title === '' || $venue === '' || !in_array($cat, $categories, true) || !$d || $d->format('Y-m-d') !== $date
-            || !$t || $cap < 1 || $cap > 100000) {
+            || $edate < $date || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $edate) || !$t || !$t2 || $t2 <= $t || $cap < 1 || $cap > 100000) {
           flash('danger', 'Please fill in every event field correctly.');
         } else {
-          db_run('INSERT INTO events (title, description, category, venue, event_date, start_time, capacity, created_by)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                 [mb_substr($title, 0, 150), mb_substr($desc, 0, 500), $cat, mb_substr($venue, 0, 150), $date, $t->format('H:i:s'), $cap, $user['id']]);
-          flash('success', 'Event “' . $title . '” created.');
+          db_run('INSERT INTO events (title, description, category, venue, event_date, end_date, start_time, end_time, capacity, status, created_by)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, "Draft", ?)',
+                 [mb_substr($title, 0, 150), mb_substr($desc, 0, 500), $cat, mb_substr($venue, 0, 150), $date, $edate, $t->format('H:i:s'), $t2->format('H:i:s'), $cap, $user['id']]);
+          flash('success', 'Draft event “' . $title . '” created. Open Events to publish it (published events are locked).');
         }
         break;
 
@@ -46,12 +49,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
       case 'issue_certs':
         // Issue certificates to attendees after the event and email each participant a portal link.
-        $eligible = db_all('SELECT r.id,r.ticket_code,u.full_name,u.email,e.title FROM registrations r JOIN users u ON u.id=r.user_id JOIN events e ON e.id=r.event_id JOIN attendance a ON a.registration_id=r.id WHERE r.certificate_issued_at IS NULL AND e.event_date < CURDATE()');
-        $n = db_run('UPDATE registrations r JOIN attendance a ON a.registration_id = r.id JOIN events e ON e.id = r.event_id SET r.certificate_issued_at = NOW() WHERE r.certificate_issued_at IS NULL AND e.event_date < CURDATE()');
+        $eligible = db_all('SELECT r.id,r.ticket_code,u.full_name,u.email,e.title FROM registrations r JOIN users u ON u.id=r.user_id JOIN events e ON e.id=r.event_id JOIN attendance a ON a.registration_id=r.id WHERE r.certificate_issued_at IS NULL AND e.deleted_at IS NULL AND TIMESTAMP(COALESCE(e.end_date, e.event_date), COALESCE(e.end_time, "23:59:59")) <= NOW()');
+        $n = db_run('UPDATE registrations r JOIN attendance a ON a.registration_id = r.id JOIN events e ON e.id = r.event_id SET r.certificate_issued_at = NOW() WHERE r.certificate_issued_at IS NULL AND e.deleted_at IS NULL AND TIMESTAMP(COALESCE(e.end_date, e.event_date), COALESCE(e.end_time, "23:59:59")) <= NOW()');
         $sent = 0;
         foreach ($eligible as $cert) {
           $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
-          $base = rtrim(dirname($_SERVER['PHP_SELF'] ?? '/evenza/dashboard.php'), '/\\');
+          $base   = APP_URL;
           $link = $scheme . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $base . '/certificate.php?code=' . rawurlencode($cert['ticket_code']);
           $body = "Hi {$cert['full_name']},\n\nYour certificate for {$cert['title']} is available in the Evenza portal: {$link}\n\nEvenza";
           if (@mail($cert['email'], 'Your Evenza certificate: ' . $cert['title'], $body, "From: no-reply@evenza.local\r\n")) $sent++;
@@ -63,27 +66,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     error_log($ex->getMessage());
     flash('danger', 'Database error. Please try again.');
   }
-  redirect('dashboard.php');
+  redirect('admin/dashboard.php');
 }
 
 /* ======================= DATA FOR THE PAGE ======================= */
 $today = date('Y-m-d');
 
 // Stat cards
-$totalEvents  = (int) db_val('SELECT COUNT(*) FROM events');
-$upcomingCnt  = (int) db_val('SELECT COUNT(*) FROM events WHERE event_date >= CURDATE()');
-$next30       = (int) db_val('SELECT COUNT(*) FROM events WHERE event_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 30 DAY');
-$totalRegs    = (int) db_val('SELECT COUNT(*) FROM registrations');
+$totalEvents  = (int) db_val('SELECT COUNT(*) FROM events WHERE deleted_at IS NULL');
+$upcomingCnt  = (int) db_val('SELECT COUNT(*) FROM events WHERE deleted_at IS NULL AND COALESCE(end_date, event_date) >= CURDATE()');
+$next30       = (int) db_val('SELECT COUNT(*) FROM events WHERE deleted_at IS NULL AND event_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 30 DAY');
+$totalRegs    = (int) db_val('SELECT COUNT(*) FROM registrations r JOIN events e ON e.id=r.event_id WHERE e.deleted_at IS NULL');
 $totalAttend  = (int) db_val('SELECT COUNT(*) FROM attendance');
 $certIssued   = (int) db_val('SELECT COUNT(*) FROM registrations WHERE certificate_issued_at IS NOT NULL');
 $certPending  = (int) db_val('SELECT COUNT(*) FROM registrations r JOIN attendance a ON a.registration_id = r.id
                                JOIN events e ON e.id = r.event_id
-                              WHERE r.certificate_issued_at IS NULL AND e.event_date < CURDATE()');
+                              WHERE r.certificate_issued_at IS NULL AND e.deleted_at IS NULL AND TIMESTAMP(COALESCE(e.end_date, e.event_date), COALESCE(e.end_time, "23:59:59")) <= NOW()');
 $pendingRegs  = (int) db_val('SELECT COUNT(*) FROM registrations WHERE status = "Pending"');
 
 // Attendance rate = checked in / approved registrations for events that have started
 $due = (int) db_val('SELECT COUNT(*) FROM registrations r JOIN events e ON e.id = r.event_id
-                      WHERE r.status = "Approved" AND e.event_date <= CURDATE()');
+                      WHERE r.status = "Approved" AND e.deleted_at IS NULL AND e.event_date <= CURDATE()');
 $present = (int) db_val('SELECT COUNT(*) FROM attendance WHERE status = "Present"');
 $late    = (int) db_val('SELECT COUNT(*) FROM attendance WHERE status = "Late"');
 $absent  = max(0, $due - $present - $late);
@@ -125,50 +128,52 @@ $area = $line . ' L' . end($pts)[0] . ',190 L30,190 Z';
 // Events with registration counts; split into upcoming / completed
 $allEvents = db_all('SELECT e.*, COUNT(r.id) AS registered
                        FROM events e LEFT JOIN registrations r ON r.event_id = e.id
-                      GROUP BY e.id ORDER BY e.event_date, e.start_time');
+                      WHERE e.deleted_at IS NULL GROUP BY e.id ORDER BY e.event_date, e.start_time');
 $upcoming = []; $completed = [];
 foreach ($allEvents as $ev) {
   $ts = strtotime($ev['event_date']);
   $ev['mon'] = strtoupper(date('M', $ts)); $ev['day'] = date('d', $ts);
-  if ($ev['event_date'] < $today) { $ev['state'] = 'Completed'; $completed[] = $ev; }
-  else { $ev['state'] = $ev['event_date'] === $today ? 'Ongoing' : 'Upcoming'; $upcoming[] = $ev; }
+  if (ev_is_past($ev)) { $ev['state'] = 'Completed'; $completed[] = $ev; }
+  else { $ev['state'] = ev_is_today($ev) ? 'Ongoing' : 'Upcoming'; $upcoming[] = $ev; }
 }
 $completed = array_reverse($completed); // most recent first
 
 // Recent registrations (with person + event)
-$people = db_all('SELECT r.id, r.status, r.registered_at, u.full_name, e.title
+$people = db_all('SELECT r.id, r.status, r.registered_at, u.full_name, u.profile_picture, e.title
                     FROM registrations r JOIN users u ON u.id = r.user_id JOIN events e ON e.id = r.event_id
+                   WHERE e.deleted_at IS NULL
                    ORDER BY r.registered_at DESC, r.id DESC LIMIT 6');
 
 // Today's check-ins
-$checkins = db_all('SELECT a.checked_in_at, a.status, u.full_name, e.title
+$checkins = db_all('SELECT a.checked_in_at, a.status, u.full_name, u.profile_picture, e.title
                       FROM attendance a
                       JOIN registrations r ON r.id = a.registration_id
                       JOIN users u ON u.id = r.user_id
                       JOIN events e ON e.id = r.event_id
-                     WHERE DATE(a.checked_in_at) = CURDATE()
+                     WHERE DATE(a.checked_in_at) = CURDATE() AND e.deleted_at IS NULL
                      ORDER BY a.checked_in_at DESC LIMIT 5');
 
 $capacity = array_slice($upcoming, 0, 4); // capacity bars for the next 4 events
 
 $menu = [
-  ['Dashboard',        'bi-grid',       'dashboard.php',  true],
-  ['Events',           'bi-calendar3',  'admin_events.php'],
-  ['Participants',      'bi-people',     'admin_participants.php'],['Student letters','bi-mortarboard','admin_waivers.php'],
-  ['Check-in',         'bi-upc-scan',   'checkin.php'],
-  ['Events Summary',    'bi-calendar-event', 'summary.php'],
-  ['Event reports',    'bi-file-earmark-spreadsheet', 'reports.php'],
+  ['Dashboard',        'bi-grid',       'admin/dashboard.php',  true],
+  ['Events',           'bi-calendar3',  'admin/events.php'],
+  ['Participants',      'bi-people',     'admin/participants.php'],['Student letters','bi-mortarboard','admin/student_letters.php'],
+  ['Check-in',         'bi-upc-scan',   'admin/checkin.php'],
+  ['Events Summary',    'bi-calendar-event', 'admin/summary.php'],
+  ['Event reports',    'bi-file-earmark-spreadsheet', 'admin/reports.php'],
   ['My Profile',       'bi-person', 'profile.php'],
 ];
 render_head('Admin Dashboard');
 ?>
 <body>
-<?php render_sidebar($menu, $user); ?>
+<?php render_sidebar(role_menu('Administrator','admin/dashboard.php'), $user); ?>
 
 <div class="app-main">
   <header class="topbar">
-    <div class="search"><i class="bi bi-search"></i><input type="search" id="pageSearch" placeholder="Filter events and people..." aria-label="Search"></div>
+    <div><div class="sub">Admin area</div><div class="fw-semibold">Your EvenzA workspace</div></div>
     <div class="d-flex align-items-center gap-2">
+      <a class="btn-mini" href="admin/events.php"><i class="bi bi-calendar3 me-1"></i>Manage events</a>
       <?= avatar_html($user) ?>
       <div class="d-none d-md-block small lh-sm"><b><?= e($user['name']) ?></b><br><span class="sub"><?= e($user['role']) ?></span></div>
     </div>
@@ -176,20 +181,22 @@ render_head('Admin Dashboard');
 
   <main class="content">
     <?= flash_render() ?>
-    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <!-- Welcome banner (same as the participant dashboard) -->
+    <div class="welcome-banner mb-3">
       <div>
         <div class="date"><?= date('l, F j') ?></div>
         <h1 class="h3 fw-bold mb-1"><?= greeting() ?>, <?= e(explode(' ', $user['name'])[0]) ?></h1>
         <div class="sub">Here’s what’s happening with your events today.</div>
       </div>
-      <button class="btn btn-evenza" data-bs-toggle="modal" data-bs-target="#eventModal"><i class="bi bi-plus-lg me-2"></i>Create Event</button>
+      <button class="btn-light-ev border-0" data-bs-toggle="modal" data-bs-target="#eventModal"><i class="bi bi-plus-lg me-2"></i>Create Event</button>
     </div>
+    <div class="search search-lg mb-4"><i class="bi bi-search"></i><input type="search" id="pageSearch" placeholder="Filter events and people…" aria-label="Search events and people" autocomplete="off"><kbd class="search-key" title="Press / to search">/</kbd></div>
 
     <!-- Stats -->
     <div class="row g-3 mb-3">
       <?php foreach ($stats as $i => $s): ?>
         <div class="col-6 col-md-4 col-xl">
-          <div class="cardx">
+          <div class="cardx stat-card">
             <div class="d-flex justify-content-between">
               <span class="text-secondary fw-medium"><?= e($s[0]) ?></span>
               <div class="stat-icon <?= $i == 3 ? 'good' : ($i == 4 ? 'warn' : '') ?>"><i class="bi <?= e($s[2]) ?>"></i></div>
@@ -238,7 +245,7 @@ render_head('Admin Dashboard');
     <div class="row g-3 mb-3">
       <div class="col-lg-5" id="checkin">
         <div class="cardx">
-          <div class="mb-2"><h2 class="card-title">QR check-in</h2><div class="sub">Scan or type the ticket code at the door · <a href="checkin.php" class="auth-link">Open full check-in page</a></div></div>
+          <div class="mb-2"><h2 class="card-title">QR check-in</h2><div class="sub">Scan or type the ticket code at the door · <a href="admin/checkin.php" class="auth-link">Open full check-in page</a></div></div>
           <form method="post" class="d-flex gap-2 mb-2">
             <?= csrf_field() ?><input type="hidden" name="action" value="checkin">
             <input class="form-control code text-uppercase" name="code" placeholder="e.g. K4B5C6D714" maxlength="12" required autocomplete="off">
@@ -248,7 +255,7 @@ render_head('Admin Dashboard');
           <?php if (!$checkins): ?><div class="sub py-3 text-center">No check-ins yet today.</div><?php endif; ?>
           <?php foreach ($checkins as $c): ?>
             <div class="row-item searchable">
-              <div class="mini-avatar"><?= e(initials($c['full_name'])) ?></div>
+              <?= avatar_for($c['full_name'], $c['profile_picture'], 'mini-avatar') ?>
               <div class="flex-grow-1"><div class="fw-semibold"><?= e($c['full_name']) ?></div><div class="sub"><?= e($c['title']) ?></div></div>
               <span class="sub"><?= date('g:i A', strtotime($c['checked_in_at'])) ?></span>
               <span class="pill <?= e($c['status']) ?>"><?= e($c['status']) ?></span>
@@ -274,7 +281,7 @@ render_head('Admin Dashboard');
           <div class="mb-3"><h2 class="card-title">Quick actions</h2><div class="sub">Common tasks</div></div>
           <div class="row g-2">
             <div class="col-6"><button type="button" class="qa" data-bs-toggle="modal" data-bs-target="#eventModal"><i class="bi bi-plus-circle"></i>Create event</button></div>
-            <div class="col-6"><a href="checkin.php" class="qa"><i class="bi bi-upc-scan"></i>QR check-in</a></div>
+            <div class="col-6"><a href="admin/checkin.php" class="qa"><i class="bi bi-upc-scan"></i>QR check-in</a></div>
             <div class="col-6">
               <form method="post" class="m-0" onsubmit="return confirm('Issue certificates to everyone who attended a finished event?')">
                 <?= csrf_field() ?><input type="hidden" name="action" value="issue_certs">
@@ -300,20 +307,20 @@ render_head('Admin Dashboard');
           </div>
           <div class="tab-content">
             <?php foreach ([['tab-upcoming', $upcoming, 'No upcoming events.', true], ['tab-completed', $completed, 'No completed events yet.', false]] as [$id, $list, $empty, $first]): ?>
-              <div class="tab-pane fade <?= $first ? 'show active' : '' ?>" id="<?= $id ?>" role="tabpanel">
+              <div class="tab-pane fade <?= $first ? 'show active' : '' ?>" id="<?= $id ?>" role="tabpanel"><div class="scroll-rows" data-rows="7">
                 <?php if (!$list): ?><div class="sub py-4 text-center"><?= $empty ?></div><?php endif; ?>
                 <?php foreach ($list as $ev): ?>
                   <div class="row-item searchable">
                     <div class="datebox <?= $ev['state'] === 'Ongoing' ? 'live' : ($ev['state'] === 'Completed' ? 'done' : '') ?>"><small><?= $ev['mon'] ?></small><span><?= $ev['day'] ?></span></div>
                     <div class="flex-grow-1">
                       <div class="fw-semibold"><?= e($ev['title']) ?></div>
-                      <div class="sub"><i class="bi bi-clock"></i> <?= e(fmt_time($ev['start_time'])) ?> &nbsp;<i class="bi bi-geo-alt"></i> <?= e($ev['venue']) ?></div>
+                      <div class="sub"><i class="bi bi-clock"></i> <?= e(ev_time($ev)) ?> &nbsp;<i class="bi bi-geo-alt"></i> <?= e($ev['venue']) ?></div>
                     </div>
                     <div class="text-end lh-sm"><b><?= (int) $ev['registered'] ?></b><div class="sub">of <?= (int) $ev['capacity'] ?></div></div>
                     <span class="pill <?= e($ev['state']) ?>"><?= e($ev['state']) ?></span>
                   </div>
                 <?php endforeach; ?>
-              </div>
+              </div></div>
             <?php endforeach; ?>
           </div>
         </div>
@@ -324,7 +331,7 @@ render_head('Admin Dashboard');
           <?php if (!$people): ?><div class="sub py-4 text-center">No registrations yet.</div><?php endif; ?>
           <?php foreach ($people as $p): ?>
             <div class="row-item searchable">
-              <div class="mini-avatar"><?= e(initials($p['full_name'])) ?></div>
+              <?= avatar_for($p['full_name'], $p['profile_picture'], 'mini-avatar') ?>
               <div class="flex-grow-1">
                 <div class="fw-semibold"><?= e($p['full_name']) ?></div>
                 <div class="sub"><?= e($p['title']) ?></div>
@@ -347,21 +354,32 @@ render_head('Admin Dashboard');
 
 <!-- Create event modal -->
 <div class="modal fade" id="eventModal" tabindex="-1" aria-labelledby="eventModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <form method="post" class="modal-content" style="border-radius:16px">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <form method="post" class="modal-content">
       <?= csrf_field() ?><input type="hidden" name="action" value="create_event">
-      <div class="modal-header"><h2 class="modal-title h5 fw-bold" id="eventModalLabel">Create event</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-      <div class="modal-body row g-3">
-        <div class="col-12"><label class="form-label" for="ev_title">Title</label><input class="form-control" id="ev_title" name="title" maxlength="150" required></div>
-        <div class="col-12"><label class="form-label" for="ev_desc">Description</label><textarea class="form-control" id="ev_desc" name="description" rows="2" maxlength="500"></textarea></div>
-        <div class="col-6"><label class="form-label" for="ev_date">Date</label><input class="form-control" type="date" id="ev_date" name="event_date" min="<?= $today ?>" required></div>
-        <div class="col-6"><label class="form-label" for="ev_time">Start time</label><input class="form-control" type="time" id="ev_time" name="start_time" required></div>
-        <div class="col-12"><label class="form-label" for="ev_venue">Venue</label><input class="form-control" id="ev_venue" name="venue" maxlength="150" placeholder="e.g. BMICH, Colombo 07 or Online event" required></div>
-        <div class="col-6"><label class="form-label" for="ev_cat">Category</label>
-          <select class="form-select" id="ev_cat" name="category"><?php foreach ($categories as $c): ?><option><?= e($c) ?></option><?php endforeach; ?></select></div>
-        <div class="col-6"><label class="form-label" for="ev_cap">Capacity</label><input class="form-control" type="number" id="ev_cap" name="capacity" min="1" max="100000" value="100" required></div>
+      <div class="modal-header">
+        <div><h2 class="modal-title h5 fw-bold mb-0" id="eventModalLabel"><i class="bi bi-calendar-plus me-2"></i>Create event</h2><div class="small" style="opacity:.9">Saved as a draft. Publish it from Manage Events when it is ready.</div></div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-footer"><button type="button" class="btn-ghost" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-evenza">Create event</button></div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12 mod-sec">Basics</div>
+          <div class="col-12"><label class="form-label" for="ev_title">Event title</label><input class="form-control" id="ev_title" name="title" maxlength="150" placeholder="e.g. Career Guidance Days" required></div>
+          <div class="col-12"><label class="form-label" for="ev_venue">Venue</label><input class="form-control" id="ev_venue" name="venue" maxlength="150" placeholder="e.g. BMICH, Colombo 07 or Online event" required></div>
+          <div class="col-12"><label class="form-label" for="ev_desc">Short description</label><textarea class="form-control" id="ev_desc" name="description" rows="2" maxlength="500" placeholder="A few lines about the event (you can write the full details later)"></textarea></div>
+          <div class="col-12 mod-sec">Schedule</div>
+          <div class="col-6 col-md-3"><label class="form-label" for="ev_date">Start date</label><input class="form-control" type="date" id="ev_date" name="event_date" min="<?= $today ?>" required></div>
+          <div class="col-6 col-md-3"><label class="form-label" for="ev_edate">End date</label><input class="form-control" type="date" id="ev_edate" name="end_date" min="<?= $today ?>"></div>
+          <div class="col-6 col-md-3"><label class="form-label" for="ev_time">Daily start</label><input class="form-control" type="time" id="ev_time" name="start_time" required></div>
+          <div class="col-6 col-md-3"><label class="form-label" for="ev_etime">Daily end</label><input class="form-control" type="time" id="ev_etime" name="end_time" required></div>
+          <div class="col-12 mod-sec">Category &amp; seats</div>
+          <div class="col-md-6"><label class="form-label" for="ev_cat">Category</label>
+            <select class="form-select" id="ev_cat" name="category"><?php foreach ($categories as $c): ?><option><?= e($c) ?></option><?php endforeach; ?></select>
+            <div class="sub mt-1">Need several categories? Use Manage Events.</div></div>
+          <div class="col-md-6"><label class="form-label" for="ev_cap">Capacity (seats)</label><input class="form-control" type="number" id="ev_cap" name="capacity" min="1" max="100000" value="100" required></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-evenza"><i class="bi bi-check2-circle"></i>Create draft</button></div>
     </form>
   </div>
 </div>
@@ -369,5 +387,10 @@ render_head('Admin Dashboard');
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="assets/js/dashboard.js"></script>
 <script src="assets/js/auth.js"></script>
+<script>
+(function(){var a=document.getElementById('ev_date'),b=document.getElementById('ev_edate');if(!a||!b)return;
+a.addEventListener('change',function(){b.min=a.value;if(!b.value||b.value<a.value)b.value=a.value;});})();
+</script>
+<script>document.addEventListener('keydown',function(e){var t=e.target.tagName;if(e.key==='/'&&t!=='INPUT'&&t!=='TEXTAREA'&&t!=='SELECT'){e.preventDefault();document.getElementById('pageSearch').focus();}});</script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 <?php
 // QR check-in screen for administrators / door staff.
 // Scan a ticket QR with the camera, use a USB/Bluetooth scanner, or type the code.
-require __DIR__ . '/includes/auth.php';
+require __DIR__ . '/../includes/auth.php';
 require_role(['Administrator']);
 
 $eventId = (int)($_GET['event'] ?? $_POST['event_id'] ?? 0);
@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_ok()) {
     $res = ['ok' => false, 'level' => 'danger', 'msg' => 'Session expired. Reload the page and try again.'];
   } else {
-    $res = checkin_ticket((string)($_POST['code'] ?? ''), $eventId);
+    $res = checkin_ticket((string)($_POST['code'] ?? ''), $eventId, (int)($_POST['seats'] ?? 0));
   }
   if ($wantsJson) {
     header('Content-Type: application/json; charset=utf-8');
@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
   }
   flash($res['level'], $res['msg']);           // no-JavaScript fallback
-  redirect('checkin.php' . ($eventId ? '?event=' . $eventId : ''));
+  redirect('admin/checkin.php' . ($eventId ? '?event=' . $eventId : ''));
 }
 
 /* ---- AJAX: live numbers and lists ---- */
@@ -33,31 +33,31 @@ if (isset($_GET['feed'])) {
 }
 
 // Events to choose from: today's first, then the nearest others.
-$events = db_all('SELECT id, title, event_date, start_time FROM events
-                   ORDER BY (event_date = CURDATE()) DESC, ABS(DATEDIFF(event_date, CURDATE())), start_time LIMIT 60');
+$events = db_all('SELECT id, title, event_date, end_date, start_time FROM events WHERE deleted_at IS NULL
+                   ORDER BY (CURDATE() BETWEEN event_date AND COALESCE(end_date, event_date)) DESC, ABS(DATEDIFF(event_date, CURDATE())), start_time LIMIT 60');
 $feed = checkin_feed($eventId);
 
 $menu = [
-  ['Dashboard',      'bi-grid',           'dashboard.php'],
-  ['Events',         'bi-calendar3',      'admin_events.php'],
-  ['Participants',   'bi-people',         'admin_participants.php'],['Student letters','bi-mortarboard','admin_waivers.php'],
-  ['Check-in',       'bi-upc-scan',       'checkin.php', true],
-  ['Events Summary', 'bi-calendar-event', 'summary.php'],
-  ['Event reports',  'bi-file-earmark-spreadsheet', 'reports.php'],
+  ['Dashboard',      'bi-grid',           'admin/dashboard.php'],
+  ['Events',         'bi-calendar3',      'admin/events.php'],
+  ['Participants',   'bi-people',         'admin/participants.php'],['Student letters','bi-mortarboard','admin/student_letters.php'],
+  ['Check-in',       'bi-upc-scan',       'admin/checkin.php', true],
+  ['Events Summary', 'bi-calendar-event', 'admin/summary.php'],
+  ['Event reports',  'bi-file-earmark-spreadsheet', 'admin/reports.php'],
   ['My Profile',     'bi-person',         'profile.php'],
 ];
 render_head('QR Check-in');
 ?>
 <body>
-<?php render_sidebar($menu, $_SESSION['user']); ?>
+<?php render_sidebar(role_menu('Administrator','admin/checkin.php'), $_SESSION['user']); ?>
 <div class="app-main">
   <?php render_topbar('Admin area', 'QR check-in'); ?>
   <main class="content">
     <?= flash_render() ?>
-    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
-      <div>
-        <h1 class="h3 fw-bold mb-1">QR check-in</h1>
-        <div class="sub">Scan the QR code on the participant’s ticket to record attendance. Arrivals more than 15 minutes after the start time are marked Late.</div>
+    <div class="page-head">
+      <div class="ph-text">
+        <h1>QR check-in</h1>
+        <div class="sub">Scan the QR code on the participant’s ticket to record attendance. One QR covers a whole group booking: it admits all the seats at once (or type a number in “Seats” to admit only some). Arrivals more than 15 minutes after the start time are marked Late.</div>
       </div>
       <form method="get" class="d-flex align-items-center gap-2">
         <label class="sub mb-0" for="eventPick">Event</label>
@@ -65,7 +65,7 @@ render_head('QR Check-in');
           <option value="0" <?= !$eventId ? 'selected' : '' ?>>All of today’s events</option>
           <?php foreach ($events as $ev): ?>
             <option value="<?= (int)$ev['id'] ?>" <?= $eventId === (int)$ev['id'] ? 'selected' : '' ?>>
-              <?= e($ev['title']) ?> · <?= $ev['event_date'] === date('Y-m-d') ? 'Today' : date('M j, Y', strtotime($ev['event_date'])) ?>
+              <?= e($ev['title']) ?> · <?= ev_is_today($ev) ? 'Today' : ev_dates($ev) ?>
             </option>
           <?php endforeach; ?>
         </select>
@@ -102,6 +102,7 @@ render_head('QR Check-in');
             <?= csrf_field() ?>
             <input type="hidden" name="event_id" id="eventId" value="<?= (int)$eventId ?>">
             <input class="form-control code text-uppercase" id="codeInput" name="code" placeholder="Ticket code, e.g. K4B5C6D714" maxlength="60" required autofocus>
+            <input class="form-control" style="max-width:90px" type="number" min="1" max="500" name="seats" id="seatsInput" placeholder="Seats" title="Optional: admit only this many seats of a group booking. Leave empty to admit everyone.">
             <button class="btn btn-evenza text-nowrap flex-shrink-0" type="submit">Check in</button>
           </form>
 

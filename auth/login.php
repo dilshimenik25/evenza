@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . '/includes/auth.php';
+require __DIR__ . '/../includes/auth.php';
 
 $next = safe_next($_GET['next'] ?? '');
 if (is_logged_in()) redirect(($next && $_SESSION['user']['role'] === 'Participant') ? $next : home_for_role($_SESSION['user']['role']));
@@ -100,10 +100,11 @@ render_head('Sign in');
   @keyframes lgIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.lg-notice{animation:none}}
 </style>
-<main class="box">
-  <div class="logo-icon lg"><?= logo_svg() ?></div>
-  <h1 class="h4 fw-bold text-center mb-1">Welcome to EvenzA</h1>
-  <p class="sub text-center mb-4">Sign in to manage or join events</p>
+<main class="auth-shell">
+<?php auth_hero(); ?>
+<div class="box auth-form">
+  <h1 class="h4 fw-bold text-center mb-1">Welcome back</h1>
+  <p class="sub text-center mb-4">Sign in to your EvenzA account</p>
 
   <?= flash_render() ?>
 
@@ -132,7 +133,7 @@ render_head('Sign in');
     <div class="mb-3">
       <div class="d-flex justify-content-between align-items-baseline mb-2">
         <label class="lbl" for="password">Password</label>
-        <a href="forgot_password.php" class="auth-link">Forgot password?</a>
+        <a href="auth/forgot_password.php" class="auth-link">Forgot password?</a>
       </div>
       <div class="pw-wrap">
         <input class="form-control" type="password" id="password" name="password" placeholder="Enter your password" required <?= $prefill !== '' ? 'autofocus' : '' ?>>
@@ -146,11 +147,12 @@ render_head('Sign in');
     <button class="btn btn-evenza" type="submit">Sign in</button>
   </form>
 
-  <p class="auth-foot">Don’t have an account? <a href="register.php<?= $next ? '?next=' . urlencode($next) : '' ?>" class="auth-link strong">Register</a></p>
+  <p class="auth-foot">Don’t have an account? <a href="auth/register.php<?= $next ? '?next=' . urlencode($next) : '' ?>" class="auth-link strong">Register</a></p>
 
   <div class="auth-divider" role="separator"><span>or</span></div>
 
   <a href="events.php" class="btn-guest">Browse events as a guest</a>
+</div>
 </main>
 <?php render_footer(); ?>
 <script src="assets/js/auth.js"></script>

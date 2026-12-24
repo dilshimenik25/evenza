@@ -61,19 +61,19 @@ function remember_autologin(): void {
 
 // Each role has its own home page after login.
 function home_for_role(string $role): string {
-  return $role === 'Administrator' ? 'dashboard.php' : 'participant.php';
+  return $role === 'Administrator' ? 'admin/dashboard.php' : 'participant/dashboard.php';
 }
 
 // Visitors who are not signed in are sent to the login page.
 function require_login(): void {
-  if (!is_logged_in()) redirect('login.php');
+  if (!is_logged_in()) redirect('auth/login.php');
   // Auto sign-out after 30 minutes of inactivity.
   // (Skipped when the user ticked "Remember me".)
   if (empty($_COOKIE['ev_remember']) && isset($_SESSION['last_seen']) && time() - $_SESSION['last_seen'] > 1800) {
     $_SESSION = [];
     session_regenerate_id(true);
     flash('warning', 'You were signed out due to inactivity.');
-    redirect('login.php');
+    redirect('auth/login.php');
   }
   $_SESSION['last_seen'] = time();
   header('Cache-Control: no-store'); // don't keep private pages in the browser cache after logout

@@ -3,15 +3,15 @@
 require __DIR__ . '/includes/auth.php';
 $loggedIn = is_logged_in();
 $role     = $_SESSION['user']['role'] ?? '';
-$home     = $loggedIn ? home_for_role($role) : 'login.php';
+$home     = $loggedIn ? home_for_role($role) : 'auth/login.php';
 
 // DB QUERY: upcoming events (completed ones are hidden automatically) + how many seats are taken
 $rows = db_all(
-  'SELECT e.id, e.title, e.description, e.category, e.venue, e.event_date, e.start_time, e.capacity,
+  'SELECT e.id, e.title, e.description, e.category, e.venue, e.event_date, e.end_date, e.start_time, e.end_time, e.capacity,
           COUNT(r.id) AS taken
      FROM events e
      LEFT JOIN registrations r ON r.event_id = e.id
-    WHERE e.event_date >= CURDATE()
+    WHERE COALESCE(e.end_date, e.event_date) >= CURDATE() AND e.deleted_at IS NULL AND e.status = "Published"
     GROUP BY e.id
     ORDER BY e.event_date, e.start_time');
 
@@ -21,15 +21,16 @@ foreach ($rows as $r) {
   $ts   = strtotime($r['event_date']);
   $left = max(0, $r['capacity'] - $r['taken']);
   $events[] = [
-    'id' => (int)$r['id'], 'mon' => strtoupper(date('M', $ts)), 'day' => date('d', $ts), 'full' => date('l, F j, Y', $ts),
-    'title' => $r['title'], 'time' => fmt_time($r['start_time']), 'venue' => $r['venue'],
+    'id' => (int)$r['id'], 'mon' => strtoupper(date('M', $ts)), 'day' => date('d', $ts), 'full' => ev_dates($r, true),
+    'title' => $r['title'], 'time' => ev_time($r), 'venue' => $r['venue'],
     'cat' => $r['category'], 'desc' => $r['description'], 'left' => $left,
     'pct' => $r['capacity'] ? round($r['taken'] / $r['capacity'] * 100) : 0,
     'url' => event_url((int)$r['id']),
-    'today' => $r['event_date'] === $today, 'online' => stripos($r['venue'], 'online') !== false,
+    'today' => ev_is_today($r), 'online' => stripos($r['venue'], 'online') !== false,
   ];
 }
-$cats = array_values(array_unique(array_column($events, 'cat')));
+$cats = []; foreach ($events as $x) foreach (split_categories($x['cat']) as $c) $cats[$c] = $c;
+$cats = array_values($cats); sort($cats);
 render_head('Upcoming Events');
 ?>
 <body>
@@ -42,13 +43,13 @@ render_head('Upcoming Events');
     <div class="d-flex gap-2">
       <?php if ($loggedIn): ?>
         <a href="<?= e($home) ?>" class="btn-ghost"><i class="bi bi-grid me-1"></i>My dashboard</a>
-        <form method="post" action="logout.php" class="m-0">
+        <form method="post" action="auth/logout.php" class="m-0">
           <?= csrf_field() ?>
           <button type="submit" class="btn btn-evenza">Sign Out</button>
         </form>
       <?php else: ?>
-        <a href="login.php" class="btn-ghost">Sign In</a>
-        <a href="register.php" class="btn btn-evenza">Sign Up</a>
+        <a href="auth/login.php" class="btn-ghost">Sign In</a>
+        <a href="auth/register.php" class="btn btn-evenza">Sign Up</a>
       <?php endif; ?>
     </div>
   </div>
@@ -72,7 +73,7 @@ render_head('Upcoming Events');
 
   <div class="row g-3 mt-1" id="grid">
     <?php foreach ($events as $ev): ?>
-      <div class="col-md-6 col-lg-4 ev-item" data-cat="<?= e($ev['cat']) ?>"
+      <div class="col-md-6 col-lg-4 ev-item" data-cat="|<?= e(implode('|', split_categories($ev['cat']))) ?>|"
            data-text="<?= e(strtolower($ev['title'] . ' ' . $ev['venue'] . ' ' . $ev['cat'])) ?>">
         <div class="cardx cardx-col">
           <div class="d-flex gap-3 mb-3">
@@ -80,7 +81,7 @@ render_head('Upcoming Events');
             <div>
               <div class="fw-bold" style="font-size:1.05rem"><?= e($ev['title']) ?></div>
               <div class="d-flex gap-1 mt-1 flex-wrap">
-                <span class="pill"><?= e($ev['cat']) ?></span>
+                <?= category_pills($ev['cat']) ?>
                 <?php if ($ev['today']): ?><span class="pill Ongoing">Happening today</span><?php endif; ?>
                 <?php if ($ev['online']): ?><span class="pill">Online</span><?php endif; ?>
               </div>
@@ -107,7 +108,7 @@ render_head('Upcoming Events');
             <?php if ($ev['left'] === 0): ?>
               <button class="btn btn-ghost w-100" disabled>Fully booked</button>
             <?php elseif ($role === 'Administrator'): ?>
-              <a href="dashboard.php" class="btn btn-ghost w-100">Manage in dashboard</a>
+              <a href="admin/dashboard.php" class="btn btn-ghost w-100">Manage in dashboard</a>
             <?php else: ?>
               <a href="event.php?id=<?= $ev['id'] ?>" class="btn btn-evenza w-100"><?= $loggedIn ? 'View details &amp; register' : 'View details' ?></a>
             <?php endif; ?>

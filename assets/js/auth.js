@@ -50,3 +50,9 @@
     });
   }
 })();
+
+
+// Phone fields: only digits, at most 10.
+document.querySelectorAll('[data-phone]').forEach(function (i) {
+  i.addEventListener('input', function () { i.value = i.value.replace(/\D/g, '').slice(0, 10); });
+});

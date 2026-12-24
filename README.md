@@ -1,6 +1,84 @@
 # EvenzA – Event Registration & Attendance System (PHP + MySQL)
 
+Create events, let people register and pay (simulated), check them in with QR codes, and issue certificates.
+
+## Run it in XAMPP# EvenzA – Event Registration & Attendance System (PHP + MySQL)
+
+Create events, let people register and pay (simulated), check them in with QR codes, and issue certificates.
+
 ## Run it in XAMPP
+1. Copy the `evenza` folder to `C:\xampp\htdocs\evenza`.
+2. Start **Apache** and **MySQL** in XAMPP.
+3. In phpMyAdmin, import `database/schema.sql` (creates the `evenza` database and tables), then `database/sample_data.sql` (demo users and events).
+4. Check the database settings in `includes/config.php` (XAMPP default: user `root`, empty password).
+5. Open `http://localhost/evenza/`.
+
+> `schema.sql` drops and recreates the tables. Do not run it on a database that holds real data.
+
+Demo accounts: Administrator `admin@evenza.lk` / `Admin@12345`, participant `kasun@example.lk` / `Event@12345`.
+
+## Folder structure
+```
+evenza/
+├── index.php                 entry point (goes to the public events page)
+├── events.php                public event list
+├── event.php                 one event's page and registration
+├── profile.php               my profile (participants and admins)
+├── certificate.php           one printable certificate
+├── verify.php                check that a certificate is genuine
+├── waiver_file.php           opens an uploaded school letter (admin or its owner only)
+│
+├── auth/                     sign in and accounts
+│   ├── login.php  register.php  logout.php
+│   └── forgot_password.php  reset_password.php
+│
+├── participant/              pages for participants
+│   ├── dashboard.php         welcome page and summary
+│   ├── browse_events.php     find and register for events
+│   ├── my_tickets.php        bookings and QR tickets
+│   ├── payment.php           demo payment and receipt
+│   └── certificates.php      earned and pending certificates
+│
+├── admin/                    pages for administrators
+│   ├── dashboard.php         overview and charts
+│   ├── events.php            create, publish and delete events
+│   ├── participants.php      manage participants
+│   ├── student_letters.php   approve school-student letters
+│   ├── checkin.php           QR check-in at the door
+│   ├── certificates.php      issue certificates
+│   ├── summary.php           events summary
+│   ├── reports.php           event reports and CSV export
+│   └── event_qr.php          big printable event QR
+│
+├── includes/                 shared PHP code (blocked from the browser)
+│   ├── config.php            database and app settings
+│   ├── db.php                database connection and query helpers
+│   ├── auth.php              sessions, login, role checks
+│   └── functions.php         layout, event helpers, redirect()
+├── assets/
+│   ├── css/style.css         one stylesheet for every page
+│   └── js/                   auth, check-in, dashboard, events, seats, scroll lists
+├── database/
+│   ├── schema.sql            tables
+│   └── sample_data.sql       demo data
+└── uploads/                  profile photos and school letters (created at run time)
+```
+
+Links inside pages are written from the project root (for example `admin/events.php`). Every page sets `<base href>` and `redirect()` adds the project path, so this works at `http://localhost/evenza/` or at a real domain.
+
+## Main features
+- Public event browsing with search and category filters.
+- Registration with up to 10 seats per booking, one QR ticket per booking, capacity checks and simulated card payment.
+- Free tickets for school students with an uploaded recommendation letter, approved by an admin.
+- Admin events: create drafts, publish (published events are locked), delete drafts only, no events in the past.
+- QR check-in at the door, event summary and event reports (published events only), CSV export.
+- Certificates for attended participants, issued by the admin once the event has finished, with an online verify page.
+- One purple theme for admin and participant pages, 7-row scrolling lists.
+
+## Notes
+- Payments are a demo: no real card is charged. E-mails use PHP `mail()`, which needs a mail server to be configured in XAMPP.
+- Change the demo passwords, `CERT_SECRET` and the certificate signer in `includes/config.php` before using it outside a class demo.
+<<<<<<< HEAD
 1. Copy the `evenza` folder into `C:\xampp\htdocs\evenza`.
 2. Start Apache and MySQL.
 3. **If you already have an EvenzA database/data:** do NOT re-import `database/schema.sql`. In phpMyAdmin select the `evenza` database, open **Import**, and import `database/upgrade_existing.sql`. This safe upgrade adds only missing columns and preserves existing rows.
@@ -16,10 +94,77 @@
 - Admin event CRUD, participant reports per event, concise all-event headcounts and CSV files that open in Excel.
 - Attendance and printable/downloadable certificate pages for attendees after completed events.
 - Email handoff attempts for registration, payment confirmation and certificate links.
+=======
+1. Copy the `evenza` folder to `C:\xampp\htdocs\evenza`.
+2. Start **Apache** and **MySQL** in XAMPP.
+3. In phpMyAdmin, import `database/schema.sql` (creates the `evenza` database and tables), then `database/sample_data.sql` (demo users and events).
+4. Check the database settings in `includes/config.php` (XAMPP default: user `root`, empty password).
+5. Open `http://localhost/evenza/`.
 
-## Email note
-The PHP `mail()` function is used without adding a mail library. On a local XAMPP installation, mail will not arrive until a local mail transport is configured in PHP/XAMPP. The app displays a message when it cannot hand the email to the configured mail server. For a university demonstration, show the confirmation in the portal and explain this setup requirement.
+> `schema.sql` drops and recreates the tables. Do not run it on a database that holds real data.
 
+Demo accounts: Administrator `admin@evenza.lk` / `Admin@12345`, participant `kasun@example.lk` / `Event@12345`.
+
+## Folder structure
+```
+evenza/
+├── index.php                 entry point (goes to the public events page)
+├── events.php                public event list
+├── event.php                 one event's page and registration
+├── profile.php               my profile (participants and admins)
+├── certificate.php           one printable certificate
+├── verify.php                check that a certificate is genuine
+├── waiver_file.php           opens an uploaded school letter (admin or its owner only)
+│
+├── auth/                     sign in and accounts
+│   ├── login.php  register.php  logout.php
+│   └── forgot_password.php  reset_password.php
+│
+├── participant/              pages for participants
+│   ├── dashboard.php         welcome page and summary
+│   ├── browse_events.php     find and register for events
+│   ├── my_tickets.php        bookings and QR tickets
+│   ├── payment.php           demo payment and receipt
+│   └── certificates.php      earned and pending certificates
+│
+├── admin/                    pages for administrators
+│   ├── dashboard.php         overview and charts
+│   ├── events.php            create, publish and delete events
+│   ├── participants.php      manage participants
+│   ├── student_letters.php   approve school-student letters
+│   ├── checkin.php           QR check-in at the door
+│   ├── certificates.php      issue certificates
+│   ├── summary.php           events summary
+│   ├── reports.php           event reports and CSV export
+│   └── event_qr.php          big printable event QR
+│
+├── includes/                 shared PHP code (blocked from the browser)
+│   ├── config.php            database and app settings
+│   ├── db.php                database connection and query helpers
+│   ├── auth.php              sessions, login, role checks
+│   └── functions.php         layout, event helpers, redirect()
+├── assets/
+│   ├── css/style.css         one stylesheet for every page
+│   └── js/                   auth, check-in, dashboard, events, seats, scroll lists
+├── database/
+│   ├── schema.sql            tables
+│   └── sample_data.sql       demo data
+└── uploads/                  profile photos and school letters (created at run time)
+```
+
+Links inside pages are written from the project root (for example `admin/events.php`). Every page sets `<base href>` and `redirect()` adds the project path, so this works at `http://localhost/evenza/` or at a real domain.
+>>>>>>> 8983187 (Update Evenza project)
+
+## Main features
+- Public event browsing with search and category filters.
+- Registration with up to 10 seats per booking, one QR ticket per booking, capacity checks and simulated card payment.
+- Free tickets for school students with an uploaded recommendation letter, approved by an admin.
+- Admin events: create drafts, publish (published events are locked), delete drafts only, no events in the past.
+- QR check-in at the door, event summary and event reports (published events only), CSV export.
+- Certificates for attended participants, issued by the admin once the event has finished, with an online verify page.
+- One purple theme for admin and participant pages, 7-row scrolling lists.
+
+<<<<<<< HEAD
 ## Project structure
 - `dashboard.php` – admin dashboard, approvals, check-in and certificate issuance
 - `admin_events.php` – create, view, edit and delete events
@@ -59,3 +204,8 @@ Run these in phpMyAdmin (database `evenza` selected), in this order:
 - School students choose **School student - No payment** on the event page and upload a recommendation letter (PDF/JPG/PNG/WEBP, 5 MB). They get 1 seat, on their first booking of a paid event.
 - Admin reviews letters in **Student letters** (`admin_waivers.php`). Approve = ticket becomes free and the QR appears. Reject = the student can still pay.
 - Letters are stored in `uploads/letters/` (blocked from direct access) and opened only through `waiver_file.php` by the admin or the student who uploaded.
+=======
+## Notes
+- Payments are a demo: no real card is charged. E-mails use PHP `mail()`, which needs a mail server to be configured in XAMPP.
+- Change the demo passwords, `CERT_SECRET` and the certificate signer in `includes/config.php` before using it outside a class demo.
+>>>>>>> 8983187 (Update Evenza project)
