@@ -83,14 +83,14 @@ function participant_action_html(array $ev, array $tickets, int $left, int $uid,
         $w .
         '">You hold ' .
         $bk['seats'] .
-        ' seat(s) · View tickets</a>';
+        ' seat(s) · View QR codes</a>';
 
     // School-student request already approved: the seats are free, so there is nothing more to pay or book for this event.
     if ($schoolOk) {
         return '<div class="book-note"><i class="bi bi-patch-check me-1"></i>Your <b>school-student request is approved</b>: your seats are free. No payment is needed for this event.</div>' .
             '<a href="participant/my_tickets.php" class="btn btn-outline-secondary' .
             $w .
-            '">View my tickets (' .
+            '">View my QR codes (' .
             $bk['seats'] .
             ' seat' .
             ($bk['seats'] === 1 ? '' : 's') .
@@ -141,12 +141,12 @@ function participant_action_html(array $ev, array $tickets, int $left, int $uid,
   <input type="hidden" name="action" value="register"><input type="hidden" name="event_id" value="<?= (int) $ev[
       'id'
   ] ?>">
-  <div class="book-title"><i class="bi bi-ticket-perforated me-2"></i><?= $bk['seats']
+  <div class="book-title"><i class="bi bi-qr-code me-2"></i><?= $bk['seats']
       ? 'Book more seats'
       : 'Book your seats' ?></div>
 
   <?php if (count($tickets) > 1): ?>
-    <div class="book-lbl">Ticket type</div>
+    <div class="book-lbl">Price type</div>
     <div class="ticket-pick mb-3">
       <?php foreach ($tickets as $i => $t): ?>
         <label class="ticket-opt"><input type="radio" name="ticket_id" value="<?= (int) $t['id'] ?>" data-price="<?= e(
@@ -173,7 +173,7 @@ function participant_action_html(array $ev, array $tickets, int $left, int $uid,
   <?php endif; ?>
 
   <div class="book-row" id="seatRow">
-    <div><div class="book-lbl mb-0">Seats</div><div class="sub">One QR ticket covers all your seats · max <span id="seatMax"><?= (int) $max ?></span></div></div>
+    <div><div class="book-lbl mb-0">Seats</div><div class="sub">One QR code covers all your seats · max <span id="seatMax"><?= (int) $max ?></span></div></div>
     <div class="stepper">
       <button type="button" data-step="-1" aria-label="Fewer seats"><i class="bi bi-dash-lg"></i></button>
       <input type="text" name="quantity" value="1" readonly aria-label="Number of seats">

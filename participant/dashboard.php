@@ -24,7 +24,7 @@ $upcoming = (int) db_val(
     'SELECT COUNT(*) FROM events WHERE COALESCE(end_date,event_date)>=CURDATE() AND deleted_at IS NULL AND status="Published"',
 );
 
-// My upcoming tickets (first one is the "next event" highlight)
+// My upcoming QR codes (first one is the "next event" highlight)
 $mine = db_all(
     'SELECT r.ticket_code, r.status, r.payment_status, r.ticket_name, r.guest_name, r.amount_due, r.waiver_status,
                        e.id AS event_id, e.title, e.venue, e.event_date, e.end_date, e.start_time, e.end_time
@@ -64,9 +64,9 @@ $discover = db_all(
 
 $stats = [
     [
-        'My Tickets',
+        'My QR Codes',
         $total,
-        'bi-ticket-perforated',
+        'bi-qr-code',
         'participant/my_tickets.php',
         '',
         $upcoming . ' event(s) open to join',
@@ -143,16 +143,16 @@ require __DIR__ . '/../includes/header.php';
         <div class="cardx">
             <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                 <div>
-                    <h2 class="card-title">My upcoming tickets</h2>
+                    <h2 class="card-title">My upcoming QR codes</h2>
                     <div class="sub">Events you have registered for</div>
                 </div>
-                <a class="auth-link" href="participant/my_tickets.php">View all tickets</a>
+                <a class="auth-link" href="participant/my_tickets.php">View all QR codes</a>
             </div>
             <?php if (!$mine): ?>
                 <div class="text-center py-4">
-                    <i class="bi bi-ticket-perforated fs-1 text-secondary"></i>
-                    <div class="fw-semibold mt-2">No upcoming tickets</div>
-                    <div class="sub mb-3">Register for an event to see your tickets here.</div>
+                    <i class="bi bi-qr-code fs-1 text-secondary"></i>
+                    <div class="fw-semibold mt-2">No upcoming QR codes</div>
+                    <div class="sub mb-3">Register for an event to see your QR codes here.</div>
                     <a class="btn btn-evenza btn-sm" href="participant/browse_events.php">Browse events</a>
                 </div>
             <?php else: ?>
@@ -188,7 +188,7 @@ require __DIR__ . '/../includes/header.php';
                     </div>
                     <div class="flex-grow-1">
                         <div class="fw-semibold"><?= e($t['title']) ?></div>
-                        <div class="sub"><?= e($t['ticket_name'] ?: 'General ticket') ?> · <?= e($t['venue']) ?></div>
+                        <div class="sub"><?= e($t['ticket_name'] ?: 'General entry') ?> · <?= e($t['venue']) ?></div>
                     </div>
                     <span class="pill <?= e($t['status']) ?>"><?= e($t['status']) ?></span>
                 </a>
@@ -268,7 +268,7 @@ require __DIR__ . '/../includes/header.php';
             </div>
             <div class="qa-grid">
                 <a href="participant/browse_events.php" class="qa"><i class="bi bi-calendar2-plus"></i>Browse events</a>
-                <a href="participant/my_tickets.php" class="qa"><i class="bi bi-qr-code"></i>My tickets</a>
+                <a href="participant/my_tickets.php" class="qa"><i class="bi bi-qr-code"></i>My QR codes</a>
                 <a href="participant/certificates.php" class="qa"><i class="bi bi-award"></i>Certificates</a>
                 <a href="profile.php" class="qa"><i class="bi bi-person-gear"></i>My profile</a>
             </div>

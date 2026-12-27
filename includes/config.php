@@ -15,8 +15,8 @@ const APP_DEBUG = true;
 // When hosted online, use your real domain, e.g. 'https://yourdomain.lk/evenza'
 const MAIL_BASE_URL = '';
 
-// Certificate e-signature key. Change to any long random text and keep it private.
-const CERT_SECRET = 'EvenzA';
+// Certificate e-signature key (CERT_SECRET) is kept in secret.php, which Git ignores.
+require __DIR__ . '/secret.php';
 
 // Name and title printed under the signature on every certificate. Change these to your organiser.
 const CERT_SIGNER_NAME = 'Nimal Perera';

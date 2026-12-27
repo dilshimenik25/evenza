@@ -13,13 +13,13 @@
 function checkin_ticket(string $raw, int $eventId = 0, int $admit = 0): array {
     $raw = trim($raw);
     if ($raw === '') {
-        return ['ok' => false, 'level' => 'danger', 'msg' => 'Scan a ticket or type the ticket code first.'];
+        return ['ok' => false, 'level' => 'danger', 'msg' => 'Scan a QR code or type its code first.'];
     }
     if (preg_match('~^https?://~i', $raw)) {
         return [
             'ok' => false,
             'level' => 'danger',
-            'msg' => 'That is an event QR code, not a ticket. Scan the participant’s ticket QR.',
+            'msg' => 'That is an event QR code, not a booking QR code. Scan the participant’s booking QR code.',
         ];
     }
     $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $raw));
@@ -34,10 +34,10 @@ function checkin_ticket(string $raw, int $eventId = 0, int $admit = 0): array {
         [$code],
     );
     if (!$r) {
-        return ['ok' => false, 'level' => 'danger', 'msg' => 'Ticket not found. This code is not registered.'];
+        return ['ok' => false, 'level' => 'danger', 'msg' => 'QR code not found. This code is not registered.'];
     }
     if (!empty($r['deleted_at'])) {
-        return ['ok' => false, 'level' => 'danger', 'msg' => 'This event has been removed. The ticket is not valid.'];
+        return ['ok' => false, 'level' => 'danger', 'msg' => 'This event has been removed. The QR code is not valid.'];
     }
 
     // Every approved seat of the same booking (same person, same event, same booking reference).
@@ -58,7 +58,7 @@ function checkin_ticket(string $raw, int $eventId = 0, int $admit = 0): array {
         return $base + [
             'ok' => false,
             'level' => 'danger',
-            'msg' => 'Wrong event. This ticket is for “' . $r['title'] . '”.',
+            'msg' => 'Wrong event. This QR code is for “' . $r['title'] . '”.',
         ];
     }
     if ($r['status'] !== 'Approved' || $total === 0) {
@@ -72,7 +72,7 @@ function checkin_ticket(string $raw, int $eventId = 0, int $admit = 0): array {
         return $base + [
             'ok' => false,
             'level' => 'warning',
-            'msg' => 'This ticket is for ' . ev_dates($r) . ', not today.',
+            'msg' => 'This QR code is for ' . ev_dates($r) . ', not today.',
         ];
     }
     if (!$todo) {

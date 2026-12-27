@@ -66,7 +66,7 @@ require __DIR__ . '/../includes/header.php';
     <?php auth_hero(); ?>
     <div class="box auth-form">
         <h1 class="h4 fw-bold text-center mb-1">Create your account</h1>
-        <p class="sub text-center mb-4">Join events and get your QR ticket</p>
+        <p class="sub text-center mb-4">Join events and get your QR code</p>
         <?php foreach ($errors as $m): ?>
             <div class="alert alert-danger py-2 small mb-2"><?= e($m) ?></div>
         <?php endforeach; ?>

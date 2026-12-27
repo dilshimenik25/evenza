@@ -51,22 +51,19 @@
         save = document.getElementById('saveBtn'),
         note = document.getElementById('dirtyNote'),
         undo = document.getElementById('resetBtn'),
-        cnt = document.getElementById('phoneCount'),
         orig = { n: name.value, p: phone.value },
         origSrc = img.getAttribute('src');
-    function counter() {
-        var l = phone.value.replace(/\D/g, '').length;
-        cnt.textContent = l + ' / 10 digits';
-        cnt.classList.toggle('ok', l === 10);
-    }
     function dirty() {
         var ch = name.value !== orig.n || phone.value !== orig.p || pic.files.length > 0;
         save.disabled = !ch;
         undo.hidden = !ch;
         note.textContent = ch ? 'You have unsaved changes.' : 'No changes yet.';
         document.getElementById('heroName').textContent = name.value || orig.n;
-        counter();
     }
+    // digits only, at most 10 (runs before the change check below)
+    phone.addEventListener('input', function () {
+        phone.value = phone.value.replace(/\D/g, '').slice(0, 10);
+    });
     [name, phone].forEach(function (i) {
         i.addEventListener('input', dirty);
     });
@@ -86,11 +83,9 @@
         if (phone.value.replace(/\D/g, '').length !== 10) {
             e.preventDefault();
             phone.focus();
-            cnt.textContent = 'Phone number must be exactly 10 digits.';
-            cnt.classList.remove('ok');
+            phone.reportValidity();
         }
     });
-    counter();
 
     // ---- password: show/hide, strength, match ----
     document.querySelectorAll('[data-eye]').forEach(function (b) {

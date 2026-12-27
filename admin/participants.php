@@ -169,7 +169,6 @@ unset($_SESSION['add_old']);
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Contact number *</label><input class="form-control" type="tel" name="phone" required inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10" title="Exactly 10 digits" placeholder="10 digits, e.g. 0771234567" data-phone value="<?= e($old[2]) ?>">
-                    <div class="digits" data-count>0 / 10 digits</div>
                 </div>
                 <div class="col-12">
                     <label class="form-label">Email *</label><input class="form-control" type="email" name="email" required maxlength="150" placeholder="name@example.com" value="<?= e($old[1]) ?>">
@@ -225,7 +224,6 @@ unset($_SESSION['add_old']);
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Contact number *</label><input class="form-control" type="tel" name="phone" required inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10" title="Exactly 10 digits" placeholder="10 digits" data-phone value="<?= e($edit['phone'] ?? '') ?>">
-                        <div class="digits" data-count>0 / 10 digits</div>
                     </div>
                     <div class="col-12">
                         <label class="form-label">Email *</label><input class="form-control" type="email" name="email" required maxlength="150" value="<?= e($edit['email']) ?>">
@@ -321,7 +319,7 @@ foreach ($regs as $x) {
                 <thead>
                     <tr>
                         <th>Event</th>
-                        <th>Ticket</th>
+                        <th>Type</th>
                         <th>Code</th>
                         <th>Attendance</th>
                         <th>Certificate</th>

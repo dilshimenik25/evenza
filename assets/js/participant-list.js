@@ -1,15 +1,9 @@
 // Admin > Participants: search inside one event's participant list.
-// 10-digit counter under phone fields, and show/hide password buttons
+// phone fields take up to 10 digits, plus show/hide password buttons
 document.querySelectorAll('[data-phone]').forEach(function (i) {
-    var c = i.parentNode.querySelector('[data-count]');
-    if (!c) return;
-    function u() {
-        var l = i.value.replace(/\D/g, '').length;
-        c.textContent = l + ' / 10 digits';
-        c.classList.toggle('ok', l === 10);
-    }
-    i.addEventListener('input', u);
-    u();
+    i.addEventListener('input', function () {
+        i.value = i.value.replace(/\D/g, '').slice(0, 10);
+    });
 });
 document.querySelectorAll('[data-eye]').forEach(function (b) {
     b.addEventListener('click', function () {

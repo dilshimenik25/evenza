@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($drop) {
             db_run('DELETE FROM registrations WHERE id IN (' . implode(',', array_map('intval', $drop)) . ')');
         }
-        // Free tickets: mark them paid with a zero amount so the QR tickets work and revenue reports stay correct.
+        // Free tickets: mark them paid with a zero amount so the QR codes work and revenue reports stay correct.
         db_run(
             'UPDATE registrations SET waiver_status="Approved", status="Approved", payment_status="Paid", amount_due=0, payment_amount=0,
                    payment_reference="SCHOOL-WAIVER", waiver_note=NULL, waiver_reviewed_at=NOW()
@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         @mail(
             $r['email'],
             'Evenza: your free seats are approved - ' . $r['title'],
-            "Hi {$r['full_name']},\n\nYour school recommendation letter for {$r['title']} was approved for {$seats} free seat(s). Open My Tickets to see the QR tickets.\n\nEvenza",
+            "Hi {$r['full_name']},\n\nYour school recommendation letter for {$r['title']} was approved for {$seats} free seat(s). Open My QR Codes to see the QR codes.\n\nEvenza",
             "From: no-reply@evenza.local\r\n",
         );
         flash(
@@ -69,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'Evenza: school-student request not accepted - ' . $r['title'],
             "Hi {$r['full_name']},\n\nYour school recommendation letter for {$r['title']} was not accepted." .
                 ($note !== '' ? "\nNote: $note" : '') .
-                "\nYou can still pay for your seat from My Tickets.\n\nEvenza",
+                "\nYou can still pay for your seat from My QR Codes.\n\nEvenza",
             "From: no-reply@evenza.local\r\n",
         );
         flash('info', 'Request rejected. The student can still pay for the seats.');
@@ -120,7 +120,7 @@ require __DIR__ . '/../includes/header.php';
                         ·
                         <?= date('M j, Y', strtotime($p['event_date'])) ?>
                         ·
-                        <?= e($p['ticket_name'] ?: 'General ticket') ?>
+                        <?= e($p['ticket_name'] ?: 'General entry') ?>
                         ·
                         <b><?= (int) $p['seats'] ?> seat<?= (int) $p['seats'] === 1 ? '' : 's' ?> requested</b>
                         · sent

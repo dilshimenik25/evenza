@@ -4159,3 +4159,23 @@ body.cert-page {
     padding: 32px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
 }
+
+/* Payment page: centred, with a compact order summary */
+.pay-page {
+    max-width: 980px;
+    margin: 0 auto;
+}
+.pay-page .col-lg-5 > .cardx {
+    height: auto;
+}
+@media (min-width: 992px) {
+    .pay-page .col-lg-5 > .cardx {
+        position: sticky;
+        top: 20px;
+    }
+}
+
+/* Phone digit counter is not shown; the 10-digit rule still applies */
+.digits {
+    display: none !important;
+}

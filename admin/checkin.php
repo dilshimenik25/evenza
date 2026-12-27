@@ -11,6 +11,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $wantsJson = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch';
     if (!csrf_ok()) {
         $res = ['ok' => false, 'level' => 'danger', 'msg' => 'Session expired. Reload the page and try again.'];
+    } elseif ((int) ($_POST['seats'] ?? 0) < 0) {
+        $res = ['ok' => false, 'level' => 'danger', 'msg' => 'Seats cannot be a negative number.'];
     } else {
         $res = checkin_ticket((string) ($_POST['code'] ?? ''), $eventId, (int) ($_POST['seats'] ?? 0));
     }
@@ -57,7 +59,7 @@ require __DIR__ . '/../includes/header.php';
     <div class="ph-text">
         <h1>QR check-in</h1>
         <div class="sub">
-            Scan the QR code on the participant’s ticket to record attendance. One QR covers a whole group booking: it admits all the seats at once (or type a number in “Seats” to admit only some). Arrivals more than 15 minutes after the start time are marked Late.
+            Scan the QR code on the participant’s phone to record attendance. One QR covers a whole group booking: it admits all the seats at once (or type a number in “Seats” to admit only some). Arrivals more than 15 minutes after the start time are marked Late.
         </div>
     </div>
     <form method="get" class="d-flex align-items-center gap-2">
@@ -109,7 +111,7 @@ require __DIR__ . '/../includes/header.php';
     <!-- Scanner -->
     <div class="col-lg-5">
         <div class="cardx">
-            <h2 class="card-title">Scan ticket</h2>
+            <h2 class="card-title">Scan QR code</h2>
             <div class="ci-cam" id="camWrap" hidden>
                 <video id="camVideo" playsinline muted></video>
                 <div class="ci-frame"></div>
@@ -127,7 +129,7 @@ require __DIR__ . '/../includes/header.php';
             <form method="post" id="codeForm" class="d-flex gap-2" autocomplete="off">
                 <?= csrf_field() ?>
                 <input type="hidden" name="event_id" id="eventId" value="<?= (int) $eventId ?>">
-                <input class="form-control code text-uppercase" id="codeInput" name="code" placeholder="Ticket code, e.g. K4B5C6D714" maxlength="60" required autofocus>
+                <input class="form-control code text-uppercase" id="codeInput" name="code" placeholder="QR code" maxlength="60" required autofocus>
                 <input class="form-control" style="max-width:90px" type="number" min="1" max="500" name="seats" id="seatsInput" placeholder="Seats" title="Optional: admit only this many seats of a group booking. Leave empty to admit everyone.">
                 <button class="btn btn-evenza text-nowrap flex-shrink-0" type="submit">Check in</button>
             </form>

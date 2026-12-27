@@ -54,7 +54,7 @@ require __DIR__ . '/includes/header.php';
 <header class="hero">
     <div class="wrap">
         <h1>Find your next event</h1>
-        <p>Browse upcoming events across Sri Lanka. Sign in when you are ready to register and get your QR ticket.</p>
+        <p>Browse upcoming events across Sri Lanka. Sign in when you are ready to register and get your QR code.</p>
     </div>
 </header>
 

@@ -105,7 +105,7 @@ require __DIR__ . '/../includes/header.php';
                     <li><i class="bi bi-award"></i><span>Certificate issued</span></li>
                 </ol>
                 <div class="cp-note">
-                    <i class="bi bi-info-circle"></i>Certificate pending: show your QR ticket at the door to qualify.
+                    <i class="bi bi-info-circle"></i>Certificate pending: show your QR code at the door to qualify.
                 </div>
             </article>
 <?php
@@ -120,7 +120,7 @@ endforeach; ?>
         <p class="sub mb-4">Here is how you earn one:</p>
         <div class="ce-steps">
             <div><b><i class="bi bi-calendar-check"></i></b><span>Register for an event</span></div>
-            <div><b><i class="bi bi-qr-code-scan"></i></b><span>Show your QR ticket at the door</span></div>
+            <div><b><i class="bi bi-qr-code-scan"></i></b><span>Show your QR code at the door</span></div>
             <div><b><i class="bi bi-award"></i></b><span>Get your certificate after the event</span></div>
         </div>
         <a class="btn btn-evenza mt-4" href="participant/browse_events.php">

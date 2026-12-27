@@ -12,10 +12,10 @@ function auth_hero(): void {
 <section class="auth-hero" aria-labelledby="heroTitle">
   <img src="assets/images/logo-full-white.png" class="auth-hero-logo" alt="EvenzA">
   <h2 id="heroTitle">Event registration &amp; attendance, made simple.</h2>
-  <p class="auth-hero-lead">EvenzA is an all-in-one platform for discovering events, booking your seat and checking in with a QR ticket. Organisers use it to run events and track attendance; participants use it to join, attend and earn certificates.</p>
+  <p class="auth-hero-lead">EvenzA is an all-in-one platform for discovering events, booking your seat and checking in with a QR code. Organisers use it to run events and track attendance; participants use it to join, attend and earn certificates.</p>
   <ul class="auth-hero-list">
     <li><i class="bi bi-calendar-check"></i><div><b>Find &amp; register</b><span>Browse upcoming events and book seats in a few clicks.</span></div></li>
-    <li><i class="bi bi-qr-code-scan"></i><div><b>QR tickets &amp; fast check-in</b><span>Every seat gets its own QR code, scanned at the door.</span></div></li>
+    <li><i class="bi bi-qr-code-scan"></i><div><b>QR codes &amp; fast check-in</b><span>One QR code per booking, scanned at the door.</span></div></li>
     <li><i class="bi bi-award"></i><div><b>Certificates</b><span>Attend an event and download your certificate afterwards.</span></div></li>
     <li><i class="bi bi-bar-chart-line"></i><div><b>Reports for organisers</b><span>Live registrations, attendance rates and exportable reports.</span></div></li>
   </ul>
@@ -84,7 +84,7 @@ function role_menu(string $role, string $active = ''): array {
             : [
                 ['Dashboard', 'bi-grid', 'participant/dashboard.php'],
                 ['Browse Events', 'bi-calendar3', 'participant/browse_events.php'],
-                ['My Tickets', 'bi-ticket-perforated', 'participant/my_tickets.php'],
+                ['My QR Codes', 'bi-qr-code', 'participant/my_tickets.php'],
                 ['Certificates', 'bi-award', 'participant/certificates.php'],
                 ['My Profile', 'bi-person', 'profile.php'],
             ];

@@ -82,7 +82,7 @@ if ($scan) {
                 </span>
             </div>
             <div>
-                <span class="k">Ticket price</span><span class="c">:</span><span class="v fw-bold" style="color:var(--ev-primary)"><?= e(price_label($tickets)) ?></span>
+                <span class="k">Price</span><span class="c">:</span><span class="v fw-bold" style="color:var(--ev-primary)"><?= e(price_label($tickets)) ?></span>
             </div>
             <div><span class="k">Seats left</span><span class="c">:</span><span class="v"><?= $left ?></span></div>
         </div>
@@ -159,8 +159,8 @@ ob_start();
                 <div><small>Venue</small><b><?= e($ev['venue']) ?></b></div>
             </div>
             <div class="evx-chip">
-                <i class="bi bi-ticket-perforated"></i>
-                <div><small>Ticket</small><b><?= e(price_label($tickets)) ?></b></div>
+                <i class="bi bi-qr-code"></i>
+                <div><small>Price</small><b><?= e(price_label($tickets)) ?></b></div>
             </div>
         </div>
     </section>
@@ -196,7 +196,7 @@ ob_start();
             <div class="cardx evx-book">
                 <div class="evx-price"><?= e(price_label($tickets)) ?></div>
                 <div class="sub mb-3">
-                    <?= $hasFee ? 'Pay by Visa or Mastercard · one QR ticket per booking' : 'No payment needed · one QR ticket per booking' ?>
+                    <?= $hasFee ? 'Pay by Visa or Mastercard · one QR code per booking' : 'No payment needed · one QR code per booking' ?>
                 </div>
                 <div class="evx-seats">
                     <div class="d-flex justify-content-between small mb-1">

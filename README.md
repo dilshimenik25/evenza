@@ -35,7 +35,7 @@ evenza/
 ├── participant/              pages for participants
 │   ├── dashboard.php         welcome page and summary
 │   ├── browse_events.php     find and register for events
-│   ├── my_tickets.php        bookings and QR tickets
+│   ├── my_tickets.php        bookings and QR codes
 │   ├── payment.php           demo payment and receipt
 │   └── certificates.php      earned and pending certificates
 │
@@ -86,7 +86,7 @@ require __DIR__ . '/../includes/footer.php';
 
 ## Main features
 - Public event browsing with search and category filters.
-- Registration with up to 10 seats per booking, one QR ticket per booking, capacity checks and simulated card payment.
+- Registration with up to 10 seats per booking, one QR code per booking, capacity checks and simulated card payment.
 - Free tickets for school students with an uploaded recommendation letter, approved by an admin.
 - Admin events: create drafts, publish (published events are locked), delete drafts only, no events in the past.
 - QR check-in at the door, event summary and event reports (published events only), CSV export.
@@ -95,4 +95,4 @@ require __DIR__ . '/../includes/footer.php';
 
 ## Notes
 - Payments are a demo: no real card is charged. E-mails use PHP `mail()`, which needs a mail server to be configured in XAMPP.
-- Change the demo passwords, `CERT_SECRET` and the certificate signer in `includes/config.php` before using it outside a class demo.
+- Copy `includes/secret.example.php` to `includes/secret.php` and set your own `CERT_SECRET`. Change the demo passwords, and the certificate signer in `includes/config.php`, before using it outside a class demo.

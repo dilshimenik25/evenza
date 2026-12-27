@@ -52,7 +52,7 @@ $tickets = db_all(
     [$uid],
 );
 
-$pageTitle = 'My Tickets';
+$pageTitle = 'My QR Codes';
 $layout = 'app';
 $topbarLabel = 'Participant area';
 $topbarTitle = 'Your registrations';
@@ -61,25 +61,25 @@ require __DIR__ . '/../includes/header.php';
 ?>
 <section class="pg-hero">
     <div>
-        <div class="pg-kicker"><i class="bi bi-ticket-perforated me-1"></i>Your bookings</div>
-        <h1>My Tickets</h1>
+        <div class="pg-kicker"><i class="bi bi-qr-code me-1"></i>Your bookings</div>
+        <h1>My QR Codes</h1>
         <p>
-            Your registrations, QR tickets, payments and certificates in one place. The newest booking is shown first.
+            Your registrations, QR codes, payments and certificates in one place. The newest booking is shown first.
         </p>
     </div>
     <i class="bi bi-qr-code pg-art"></i>
 </section>
 <?php if (!$tickets): ?>
     <div class="cardx text-center py-5">
-        <i class="bi bi-ticket-perforated fs-1"></i>
-        <div class="fw-semibold mt-2">No tickets yet</div>
-        <div class="sub mb-3">Browse events and register to see your tickets here.</div>
+        <i class="bi bi-qr-code fs-1"></i>
+        <div class="fw-semibold mt-2">No QR codes yet</div>
+        <div class="sub mb-3">Browse events and register to see your QR codes here.</div>
         <a class="btn btn-evenza btn-sm" href="participant/browse_events.php">Browse Events</a>
     </div>
 <?php endif; ?>
 <div class="tk-list">
     <?php
-    // ONE card + ONE QR per booking: all seats booked together share a single QR ticket.
+    // ONE card + ONE QR per booking: all seats booked together share a single QR code.
     $groups = [];
     foreach ($tickets as $row) {
         $k = $row['event_id'] . '|' . ($row['booking_ref'] ?: $row['ticket_code']);
@@ -157,14 +157,14 @@ require __DIR__ . '/../includes/header.php';
                 <li><i class="bi bi-calendar3"></i><?= e(ev_dates($t, true)) ?> · <?= e(ev_time($t)) ?></li>
                 <li><i class="bi bi-geo-alt"></i><?= e($t['venue']) ?></li>
                 <li>
-                    <i class="bi bi-ticket-perforated"></i><?= e($t['ticket_name'] ?: 'General ticket') ?>
+                    <i class="bi bi-qr-code"></i><?= e($t['ticket_name'] ?: 'General entry') ?>
                     ·
                     <?= e($amount) ?>
                 </li>
                 <?php if ($multi): ?>
                     <li>
                         <i class="bi bi-people"></i><b><?= (int) $t['seats'] ?> seats</b>
-                        · one QR ticket admits all
+                        · one QR code admits all
                         <?= (int) $t['seats'] ?>
                     </li>
                 <?php endif; ?>

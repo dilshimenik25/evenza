@@ -69,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     if ($tk && !$pick) {
                         $pdo->rollBack();
-                        flash('warning', 'Please choose a ticket type.');
+                        flash('warning', 'Please choose a price type.');
                         redirect('event.php?id=' . $eventId);
                     }
                     if ($school && empty($ev['student_event'])) {
@@ -79,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     if ($school && (!$pick || (float) $pick['price'] <= 0)) {
                         $pdo->rollBack();
-                        flash('warning', 'The school-student option is only for paid tickets.');
+                        flash('warning', 'The school-student option is only for paid events.');
                         redirect('event.php?id=' . $eventId);
                     }
                     if ($school && $mine > 0) {
@@ -119,7 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             redirect('event.php?id=' . $eventId);
                         }
                     }
-                    // One row per seat: every seat gets its own QR ticket; all seats of this purchase share one booking_ref (paid together).
+                    // One row per seat: every seat gets its own QR code; all seats of this purchase share one booking_ref (paid together).
                     $ref = new_ticket_code();
                     $codes = [];
                     $isFree = !$school && (float) ($pick['price'] ?? 0) <= 0; // free event: no payment step, confirmed straight away
@@ -151,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         @mail(
                             $person['email'],
                             'Evenza school-student request received: ' . $ev['title'],
-                            "Hi {$person['full_name']},\n\nWe received your recommendation letter for {$ev['title']} ({$qty} seat(s) requested). An admin will review it. If it is approved, your ticket is free and your QR will appear in My Tickets.\n\nEvenza",
+                            "Hi {$person['full_name']},\n\nWe received your recommendation letter for {$ev['title']} ({$qty} seat(s) requested). An admin will review it. If it is approved, your ticket is free and your QR will appear in My QR Codes.\n\nEvenza",
                             "From: no-reply@evenza.local\r\n",
                         );
                         flash(
@@ -164,27 +164,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         @mail(
                             $person['email'],
                             'Evenza registration confirmed: ' . $ev['title'],
-                            "Hi {$person['full_name']},\n\nYour registration for {$qty} seat(s) is confirmed. This is a free event, no payment is needed.\nEvent: {$ev['title']}\nTicket codes: " .
+                            "Hi {$person['full_name']},\n\nYour registration for {$qty} seat(s) is confirmed. This is a free event, no payment is needed.\nEvent: {$ev['title']}\nQR code values: " .
                                 implode(', ', $codes) .
                                 "\n\nEvenza",
                             "From: no-reply@evenza.local\r\n",
                         );
                         flash(
                             'success',
-                            $qty . ' seat(s) confirmed. This event is free: your QR ticket is ready in My Tickets.',
+                            $qty . ' seat(s) confirmed. This event is free: your QR code is ready in My QR Codes.',
                         );
                     } else {
                         @mail(
                             $person['email'],
                             'Evenza registration received: ' . $ev['title'],
-                            "Hi {$person['full_name']},\n\nYour registration for {$qty} seat(s) was received. Complete the simulated payment from My Tickets.\nEvent: {$ev['title']}\nTicket codes: " .
+                            "Hi {$person['full_name']},\n\nYour registration for {$qty} seat(s) was received. Complete the simulated payment from My QR Codes.\nEvent: {$ev['title']}\nQR code values: " .
                                 implode(', ', $codes) .
                                 "\n\nEvenza",
                             "From: no-reply@evenza.local\r\n",
                         );
                         flash(
                             'success',
-                            $qty . ' seat(s) reserved. Continue to My Tickets to complete the simulated payment.',
+                            $qty . ' seat(s) reserved. Continue to My QR Codes to complete the simulated payment.',
                         );
                     }
                     redirect('participant/my_tickets.php');
@@ -215,14 +215,14 @@ $pageTitle = 'Browse Events';
 $layout = 'app';
 $topbarLabel = 'Participant area';
 $topbarTitle = 'Discover your next event';
-$topbarLink = ['participant/my_tickets.php', 'bi-ticket-perforated', 'My Tickets'];
+$topbarLink = ['participant/my_tickets.php', 'bi-qr-code', 'My QR Codes'];
 require __DIR__ . '/../includes/header.php';
 ?>
 <section class="pg-hero">
     <div>
         <div class="pg-kicker"><i class="bi bi-calendar3 me-1"></i>Discover</div>
         <h1>Browse Events</h1>
-        <p>Explore upcoming events and register. Your registration will appear on the My Tickets page.</p>
+        <p>Explore upcoming events and register. Your registration will appear on the My QR Codes page.</p>
     </div>
     <i class="bi bi-stars pg-art"></i>
 </section>
@@ -264,13 +264,13 @@ require __DIR__ . '/../includes/header.php';
                 </div>
                 <?php if ((int) $ev['school_ok'] > 0): ?>
                     <a class="btn btn-outline-secondary w-100 mt-auto" href="participant/my_tickets.php">
-                        <i class="bi bi-patch-check me-1"></i>School seats approved (free) · View tickets
+                        <i class="bi bi-patch-check me-1"></i>School seats approved (free) · View QR codes
                     </a>
                 <?php elseif ($ev['my_seats'] >= MAX_SEATS_PER_BOOKING): ?>
                     <a class="btn btn-outline-secondary w-100" href="participant/my_tickets.php">
                         You hold
                         <?= (int) $ev['my_seats'] ?>
-                        seats · View tickets
+                        seats · View QR codes
                     </a>
                 <?php elseif ($left === 0): ?>
                     <button class="btn btn-secondary w-100" disabled>Fully booked</button>

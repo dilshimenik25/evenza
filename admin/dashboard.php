@@ -334,7 +334,7 @@ require __DIR__ . '/../includes/header.php';
             <div class="mb-2">
                 <h2 class="card-title">QR check-in</h2>
                 <div class="sub">
-                    Scan or type the ticket code at the door ·
+                    Scan or type the code at the door ·
                     <a href="admin/checkin.php" class="auth-link">Open full check-in page</a>
                 </div>
             </div>

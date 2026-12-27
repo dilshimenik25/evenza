@@ -2,7 +2,7 @@
 // "Copy verification link": anyone can open it to check the e-signature.
 document.querySelectorAll('[data-copy]').forEach(function (b) {
     b.addEventListener('click', function () {
-        var u = new URL(b.dataset.copy, location.href).href,
+        var u = new URL(b.dataset.copy, document.baseURI).href,
             ic = b.querySelector('i');
         function done() {
             ic.className = 'bi bi-check2';

@@ -86,6 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $back = 'admin/events.php' . ($id ? '?edit=' . $id : '');
     if (
         !$title ||
+        !$desc ||
         !$cats ||
         !$venue ||
         !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ||
@@ -96,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ) {
         flash(
             'danger',
-            'Complete all required fields (including the end time), tick at least one category and use a capacity of at least 1.',
+            'Complete all required fields (including the description and end time), tick at least one category and use a capacity of at least 1.',
         );
         redirect($back);
     }
@@ -333,7 +334,7 @@ require __DIR__ . '/../includes/header.php';
                         <span class="k">Categories</span><span class="c">:</span><span class="v"><?= e($view['category']) ?></span>
                     </div>
                     <div>
-                        <span class="k">Ticket price</span><span class="c">:</span><span class="v"><?= e(price_label($vTickets)) ?></span>
+                        <span class="k">Price</span><span class="c">:</span><span class="v"><?= e(price_label($vTickets)) ?></span>
                     </div>
                     <div>
                         <span class="k">School students</span><span class="c">:</span><span class="v">
@@ -374,9 +375,9 @@ require __DIR__ . '/../includes/header.php';
                 </div>
             </div>
             <div class="cardx h-auto mt-3">
-                <h2 class="card-title">Ticket types</h2>
+                <h2 class="card-title">Price types</h2>
                 <?php if (!$vTickets): ?>
-                    <div class="sub">No ticket types: this is a free event.</div>
+                    <div class="sub">No price types: this is a free event.</div>
                 <?php endif; ?>
                 <?php foreach ($vTickets as $tk): ?>
                     <div class="row-item">
@@ -410,7 +411,7 @@ require __DIR__ . '/../includes/header.php';
                     <thead>
                         <tr>
                             <th>Participant</th>
-                            <th>Ticket</th>
+                            <th>Type</th>
                             <th>Code</th>
                             <th>Status</th>
                             <th>Payment</th>
@@ -538,14 +539,14 @@ require __DIR__ . '/../includes/header.php';
                 <div class="fsec-h">
                     <span class="n">4</span>
                     <h3>
-                        Tickets &amp; audience<small>Leave tickets empty for a free event (no payment screen).</small>
+                        Prices &amp; audience<small>Leave prices empty for a free event (no payment screen).</small>
                     </h3>
                 </div>
                 <label class="form-label">
-                    Ticket types &amp; prices
+                    Price types &amp; prices
                     <span class="sub">(one per line: <b>Name | price in LKR</b>)</span>
                 </label>
-                <textarea class="form-control" name="tickets" rows="3" placeholder="Early Bird Ticket | 17500&#10;Table of 10 | 170000"><?= e(isset($edit['id']) ? tickets_to_text(ticket_types((int) $edit['id'])) : '') ?></textarea>
+                <textarea class="form-control" name="tickets" rows="3" placeholder="Early Bird | 17500&#10;Table of 10 | 170000"><?= e(isset($edit['id']) ? tickets_to_text(ticket_types((int) $edit['id'])) : '') ?></textarea>
                 <div class="mt-3">
                     <label class="cat-opt">
                         <input type="checkbox" name="student_event" value="1" <?= !empty($edit['student_event']) ? 'checked' : '' ?>><span><i class="bi bi-mortarboard"></i>This event is for school students</span>

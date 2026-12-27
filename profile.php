@@ -152,7 +152,6 @@ require __DIR__ . '/includes/header.php';
                         <div class="col-md-6">
                             <label class="form-label" for="pfPhone">Phone number *</label>
                             <input class="form-control" id="pfPhone" type="tel" name="phone" required inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10" title="Exactly 10 digits" placeholder="10 digits, e.g. 0771234567" data-phone value="<?= e($profile['phone'] ?? '') ?>">
-                            <div class="digits" id="phoneCount">0 / 10 digits</div>
                         </div>
                         <div class="col-12">
                             <label class="form-label" for="pfEmail">Email</label><input class="form-control" id="pfEmail" value="<?= e($profile['email']) ?>" disabled>

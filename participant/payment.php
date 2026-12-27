@@ -140,7 +140,7 @@ require __DIR__ . '/../includes/header.php';
     <div class="cardx receipt">
         <div class="tick"><i class="bi bi-check-lg"></i></div>
         <h1 class="h3 fw-bold mb-1">Payment successful</h1>
-        <p class="sub mb-0">Your registration is confirmed. Your QR ticket is ready in My Tickets.</p>
+        <p class="sub mb-0">Your registration is confirmed. Your QR code is ready in My QR Codes.</p>
         <div class="rows">
             <div>
                 <span>Receipt number</span><span class="code"><?= e(receipt_no($receipt['payment_reference'])) ?></span>
@@ -149,7 +149,7 @@ require __DIR__ . '/../includes/header.php';
             <div><span>Date</span><span><?= e(ev_dates($receipt)) ?></span></div>
             <div><span>Venue</span><span><?= e($receipt['venue']) ?></span></div>
             <div>
-                <span>Ticket</span><span><?= (int) $receipt['seats'] ?> × <?= e($receipt['ticket_name'] ?: 'General ticket') ?></span>
+                <span>Seats</span><span><?= (int) $receipt['seats'] ?> × <?= e($receipt['ticket_name'] ?: 'General entry') ?></span>
             </div>
             <div>
                 <span>Amount paid</span><span><?= (float) $receipt['paid'] > 0 ? e(fmt_lkr($receipt['paid'])) : 'Free' ?></span>
@@ -158,7 +158,7 @@ require __DIR__ . '/../includes/header.php';
         </div>
         <div class="d-flex gap-2 justify-content-center flex-wrap">
             <a class="btn btn-evenza" href="participant/my_tickets.php">
-                <i class="bi bi-qr-code me-1"></i>View my QR ticket
+                <i class="bi bi-qr-code me-1"></i>View my QR code
             </a>
             <button type="button" class="btn btn-outline-secondary" onclick="window.print()">
                 <i class="bi bi-printer me-1"></i>Print receipt
@@ -181,7 +181,7 @@ require __DIR__ . '/../includes/header.php';
         <div class="bar"></div>
         <div class="s on"><b>2</b>Payment</div>
         <div class="bar"></div>
-        <div class="s"><b>3</b>Get QR ticket</div>
+        <div class="s"><b>3</b>Get QR code</div>
     </div>
     <?php if ($sel && $seats > 0):
     $amt = $total > 0 ? 'LKR ' . number_format($total, 2) : 'Free'; ?>
@@ -244,11 +244,11 @@ require __DIR__ . '/../includes/header.php';
                 <div class="sub"><?= date('D, M j, Y', strtotime($sel['event_date'])) ?> · <?= e($sel['venue']) ?></div>
                 <hr>
                 <div class="d-flex justify-content-between">
-                    <span><?= (int) $seats ?> × <?= e($sel['ticket_name'] ?: 'General ticket') ?></span><span><?= e($amt) ?></span>
+                    <span><?= (int) $seats ?> × <?= e($sel['ticket_name'] ?: 'General entry') ?></span><span><?= e($amt) ?></span>
                 </div>
                 <div class="pay-total"><span>Total</span><span><?= e($amt) ?></span></div>
                 <div class="sub mt-3">Registration code <span class="code"><?= e($sel['ticket_code']) ?></span></div>
-                <a class="btn-mini mt-3 d-inline-block" href="participant/my_tickets.php">Back to My Tickets</a>
+                <a class="btn-mini mt-3 d-inline-block" href="participant/my_tickets.php">Back to My QR Codes</a>
             </div>
         </div>
     </div>
@@ -256,7 +256,7 @@ require __DIR__ . '/../includes/header.php';
     <div class="cardx" style="max-width:760px">
         <h2 class="h5 fw-bold mb-3">Registrations waiting for payment</h2>
         <?php if (!$unpaid): ?>
-            <div class="sub">Nothing to pay right now. <a href="participant/my_tickets.php">Go to My Tickets</a></div>
+            <div class="sub">Nothing to pay right now. <a href="participant/my_tickets.php">Go to My QR Codes</a></div>
         <?php endif; ?>
         <?php foreach ($unpaid as $u):
         $a = (float) $u['amount_due'] > 0 ? 'LKR ' . number_format((float) $u['amount_due'], 2) : 'Free'; ?>
@@ -268,7 +268,7 @@ require __DIR__ . '/../includes/header.php';
                     ·
                     <?= (int) $u['seats'] ?>
                     ×
-                    <?= e($u['ticket_name'] ?: 'General ticket') ?>
+                    <?= e($u['ticket_name'] ?: 'General entry') ?>
                     ·
                     <?= e($a) ?>
                 </div>
