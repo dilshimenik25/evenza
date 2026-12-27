@@ -62,9 +62,6 @@ evenza/
 │   ├── css/style.css         one stylesheet for every page
 │   ├── images/               logo and favicon (PNG)
 │   └── js/                   one script file per feature
-├── database/
-│   ├── schema.sql            tables
-│   └── sample_data.sql       demo data
 └── uploads/                  profile photos and school letters (created at run time)
 ```
 
