@@ -60,7 +60,7 @@ function store_letter(?array $f, int $uid): array {
     if (!isset($ok[$mime]) || strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION)) !== 'pdf') {
         return [null, 'Please upload the letter as a PDF file.'];
     }
-    $dir = __DIR__ . '/../uploads/letters';
+    $dir = APP_DIR . '/uploads/letters';
     if (!is_dir($dir)) {
         @mkdir($dir, 0755, true);
         @file_put_contents($dir . '/.htaccess', "Require all denied\n");

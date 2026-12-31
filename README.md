@@ -1,24 +1,8 @@
 # EvenzA – Event Registration & Attendance System (PHP + MySQL)
 
-Create events, let people register and pay (simulated), check them in with QR codes, and issue certificates.
+Create events, let people register and pay, check them in with QR codes, and issue certificates.
 
-## Run it in XAMPP
-1. Copy the `evenza` folder to `C:\xampp\htdocs\evenza`.
-2. Start **Apache** and **MySQL** in XAMPP.
-3. In phpMyAdmin, import `database/schema.sql` (creates the `evenza` database and tables), then `database/sample_data.sql` (demo users and events).
-4. Check the database settings in `includes/config.php` (XAMPP default: user `root`, empty password).
-5. Open `http://localhost/evenza/`.
 
-> `schema.sql` drops and recreates the tables. Do not run it on a database that holds real data.
-
-**Already have a database?** If creating an event reports an unknown column `map_url`, run this once in phpMyAdmin (database `evenza`):
-
-```sql
-ALTER TABLE events ADD COLUMN IF NOT EXISTS map_url VARCHAR(500) NULL AFTER venue;
-```
-
-## Folder structure
-```
 evenza/
 ├── index.php                 entry point (goes to the public events page)
 ├── events.php                public event list
@@ -65,31 +49,5 @@ evenza/
 └── uploads/                  profile photos and school letters (created at run time)
 ```
 
-Links inside pages are written from the project root (for example `admin/events.php`). Every page sets `<base href>` and `redirect()` adds the project path, so this works at `http://localhost/evenza/` or at a real domain.
 
-## How a page is built
-```php
-require __DIR__ . '/../includes/auth.php';    // login and helpers
-$pageTitle   = 'My page';
-$layout      = 'app';                         // 'app', 'public' or 'plain'
-$topbarLabel = 'Admin area';
-$topbarTitle = 'My page';
-require __DIR__ . '/../includes/header.php';
-?>
-<!-- page content -->
-<?php
-require __DIR__ . '/../includes/footer.php';
-```
 
-## Main features
-- Public event browsing with search and category filters.
-- Registration with up to 10 seats per booking, one QR code per booking, capacity checks and simulated card payment.
-- Free tickets for school students with an uploaded recommendation letter, approved by an admin.
-- Admin events: create drafts, publish (published events are locked), delete drafts only, no events in the past.
-- QR check-in at the door, event summary and event reports (published events only), CSV export.
-- Certificates for attended participants, issued by the admin once the event has finished, with an online verify page.
-- One purple theme for admin and participant pages, 7-row scrolling lists.
-
-## Notes
-- Payments are a demo: no real card is charged. E-mails use PHP `mail()`, which needs a mail server to be configured in XAMPP.
-- Copy `includes/secret.example.php` to `includes/secret.php` and set your own `CERT_SECRET`. Change the demo passwords, and the certificate signer in `includes/config.php`, before using it outside a class demo.

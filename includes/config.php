@@ -7,7 +7,7 @@ const DB_PASS = '';
 const DB_CHARSET = 'utf8mb4';
 
 // Set to false on a live server so errors are logged, not shown.
-const APP_DEBUG = true;
+const APP_DEBUG = false;
 
 // Your site's address, used inside QR codes and e-mails so phones can open it.
 // Leave '' while testing on your own computer. To scan QR codes with a phone on the same Wi-Fi,

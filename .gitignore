@@ -8,3 +8,6 @@
 /vendor/
 /node_modules/
 /includes/secret.php
+
+/database/
+/includes/uploads/

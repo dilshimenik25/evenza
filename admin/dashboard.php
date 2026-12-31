@@ -565,5 +565,5 @@ require __DIR__ . '/../includes/header.php';
     </div>
 </div>
 <?php
-$pageScripts = ['assets/js/dashboard.js', 'assets/js/auth.js', 'assets/js/admin-dashboard.js'];
+$pageScripts = ['assets/js/dashboard.js', 'assets/js/auth.js', 'assets/js/admin-dashboard.js', 'assets/js/clear-fields.js'];
 require __DIR__ . '/../includes/footer.php';

@@ -5,7 +5,7 @@
     var end = document.getElementById('ev_edate');
     if (start && end) {
         start.addEventListener('change', function () {
-            end.min = start.value;
+            end.min = start.value || start.min;
             if (!end.value || end.value < start.value) end.value = start.value;
         });
     }

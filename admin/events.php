@@ -693,5 +693,5 @@ require __DIR__ . '/../includes/header.php';
 <?php
 $pageScripts = $view
     ? ['https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', 'assets/js/event-qr.js']
-    : ['assets/js/event-form.js'];
+    : ['assets/js/event-form.js', 'assets/js/clear-fields.js'];
 require __DIR__ . '/../includes/footer.php';

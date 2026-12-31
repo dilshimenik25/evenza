@@ -4179,3 +4179,10 @@ body.cert-page {
 .digits {
     display: none !important;
 }
+
+/* Clear (x) button beside event form fields */
+.clear-wrap { display: flex; flex: 1; align-items: flex-start; gap: 4px; min-width: 0; }
+.clear-wrap > .form-control { flex: 1; min-width: 0; }
+.clear-x { border: 0; background: none; padding: 6px 8px; font-size: 1.3rem; line-height: 1; color: #888; cursor: pointer; }
+.clear-x:hover, .clear-x:focus-visible { color: #dc3545; }
+.clear-x[hidden] { display: none; }
